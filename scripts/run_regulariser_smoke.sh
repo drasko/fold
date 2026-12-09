@@ -4,7 +4,7 @@ set -u
 cd "$(dirname "$0")/.."
 mkdir -p runs/smoke
 for c in ${RUNS:-compressed_v2_visreg compressed_v2_sigreg1}; do
-  systemd-run --user --scope --quiet -p MemoryMax=2500M -p CPUQuota=400% \
+  systemd-run --user --scope --quiet -p MemoryMax=1500M -p MemorySwapMax=0 -p CPUQuota=400% \
     nice -n 10 uv run python -m fold.train "configs/smoke/$c.yaml" \
     --set optim.steps=500 eval_every=100 threads=4 > "runs/smoke/$c.log" 2>&1 \
     || echo "FAILED: $c (see runs/smoke/$c.log)"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Run the three TinyStories smoke tests one after another, with capped resources,
-# because this laptop is shared: at most 2.5 GB RAM and 4 cores each, at low priority.
+# because this laptop is shared: at most 1.5 GB RAM and 4 cores each, at low priority.
 set -u
 cd "$(dirname "$0")/.."
 mkdir -p runs/smoke
 for c in token compressed compressed_v2; do
-  systemd-run --user --scope --quiet -p MemoryMax=2500M -p CPUQuota=400% \
+  systemd-run --user --scope --quiet -p MemoryMax=1500M -p MemorySwapMax=0 -p CPUQuota=400% \
     nice -n 10 uv run python -m fold.train "configs/smoke/$c.yaml" \
     --set optim.steps=500 eval_every=100 threads=4 > "runs/smoke/$c.log" 2>&1 \
     || echo "FAILED: $c (see runs/smoke/$c.log)"

@@ -2,7 +2,7 @@
 
 *Intelligence beyond tokens.*
 
-**Version:** 2.1 | **Date:** 2026-12-09 | **Status:** Research definition, nothing built yet
+**Version:** 2.2 | **Date:** 2026-12-09 | **Status:** Research definition. Training code and smoke tests exist; no full-size experiment has run.
 **Companion document:** [Implementation plan](IMPLEMENTATION-PLAN.md)
 
 ## 1. Summary
@@ -17,7 +17,7 @@ The program has three goals, in priority order:
 
 JEPA has worked well for images and video. In language it is unproven, and simple versions have failed. Fold therefore develops JEPA through a sequence of **variants**. Each variant gets a fixed amount of time and is compared with the same model trained without JEPA. A variant that fails is replaced by the next one; one failure does not end the program.
 
-**Stage 1** runs for 16 weeks with small models (19M–139M parameters). It builds the shared tools, reproduces the best published JEPA result in language, and tests the first variants on both reasoning and text.
+**Stage 1** runs for 16 weeks on one laptop, with no paid compute. It uses models of 2M–10M parameters, which the laptop can train in hours. It builds the shared tools, reproduces the best published JEPA result in language at small scale, and tests the first variants, on reasoning first and then on simple text. Stage 1 also applies for free research compute, because the efficiency question (H3) and any useful model need much more compute than one laptop has.
 
 ## 2. Why JEPA
 
@@ -60,15 +60,15 @@ DLCM and CALM, the two closest compression papers, report FLOPs. Neither reports
 |---|---|---|---|
 | H1 | **JEPA improves latent reasoning.** A model that predicts reasoning steps in representation space solves deeper problems than the same model without JEPA. | Per variant | Try the next variant |
 | H2 | **JEPA improves language models.** A compressed model trained with JEPA and token loss beats the same model trained with token loss only, especially at 8 tokens per block. | Per variant | Try the next variant |
-| H3 | **Fold is efficient.** A compressed model completes requests on a laptop CPU faster than an equal-quality token model with speculative decoding. | Once, at the end of Stage 1 | Withdraw the efficiency claim. JEPA research continues. |
+| H3 | **Fold is efficient.** A compressed model completes requests on a laptop CPU faster than an equal-quality token model with speculative decoding. | Once, when compute allows models of about 100M parameters | Withdraw the efficiency claim. JEPA research continues. |
 
-H1 and H2 are the core of the program. H3 is measured, but its result does not decide whether JEPA research continues.
+H1 and H2 are the core of the program. H3 is measured, but its result does not decide whether JEPA research continues. On the laptop, H1 is tested at full strength, H2 only on simple text, and H3 not at all, beyond the speed check in gate G0.
 
 ## 6. The JEPA research program
 
 ### 6.1 How a variant is tested
 
-Reasoning runs use 19M-parameter models and finish in hours, while text runs take days. Each variant is therefore tried on the reasoning tasks in one three-week **cycle**, and on text in the next. While one variant runs on text, the next one runs on reasoning.
+On the laptop, a reasoning run with the R-5M model takes about 4 hours, and a text run with Fold-8M about 8 hours. Text also needs more runs per decision. Each variant is therefore tried on the reasoning tasks in one three-week **cycle**, and on text in the next. While one variant runs on text, the next one runs on reasoning.
 
 Every variant is compared with:
 
@@ -91,7 +91,7 @@ A variant **passes** if it meets the reasoning or the text condition in section 
 | V6 | **Two levels:** a second, slower level predicts representations of groups of blocks | Abstract states are more predictable than local wording |
 | V7 | **Goal-conditioned:** predict the step that leads towards a given goal | A goal narrows the set of valid next steps |
 
-Stage 1 tests V1–V3 on both tracks and V4 on reasoning. The order after V3 can change. Each choice and its reason are recorded at the end-of-cycle review.
+Stage 1 tests V1–V4 on reasoning and V1–V3 on text. The order after V3 can change. Each choice and its reason are recorded at the end-of-cycle review.
 
 ### 6.3 When to review the program
 
@@ -161,14 +161,19 @@ The v1.0 targets of 5–10× faster inference and 2–4× less RAM are withdrawn
 
 ## 9. Scope
 
-### In Stage 1
+### In Stage 1 (one laptop)
 
 - Text only, in English.
-- Reasoning models of about 19M parameters, on synthetic problems with checkable answers.
-- Compressed text models of 54M and 139M parameters, with fixed blocks of 2, 4 or 8 tokens.
-- JEPA variants V1–V3 on both tracks, and V4 on reasoning.
+- Reasoning models of 2M–10M parameters, on synthetic problems with checkable answers.
+- Compressed text models of up to 10M parameters on TinyStories, about 100M training tokens per run, with fixed blocks of 2, 4 or 8 tokens.
+- JEPA variants V1–V4 on reasoning and V1–V3 on text.
 - An exact-information path for names, numbers and identifiers.
-- CPU measurements of speed, memory and energy against strong baselines.
+- A CPU speed check (G0) with untrained models of larger shapes. Trained models are too small for speed results to mean much.
+- Applications for free research compute.
+
+### Stage 2, once compute is available
+
+Compressed text models of 54M and 139M parameters on general web text, the efficiency gate G4, and reasoning models of 19M parameters or more.
 
 ### Later stages, as results allow
 
@@ -249,7 +254,7 @@ Quality is the loss on held-out text. We train token models at several sizes, fi
 
 ### Benchmarks
 
-HellaSwag, ARC-Easy, PIQA, LAMBADA and BLiMP suit models of this size. Reasoning uses synthetic arithmetic-graph and logical-deduction problems at depths seen in training and beyond. MMLU, GSM8K, HumanEval, MBPP and IFEval are deferred to models of 1B or more, because models this small would score close to chance or zero.
+Stage 1 text models are judged on held-out TinyStories loss and the exact-information tests, because models of 10M parameters trained on children's stories score at chance on standard benchmarks. From Stage 2, HellaSwag, ARC-Easy, PIQA, LAMBADA and BLiMP suit models of 54M–139M. Reasoning uses synthetic arithmetic-graph and logical-deduction problems at depths seen in training and beyond. MMLU, GSM8K, HumanEval, MBPP and IFEval are deferred to models of 1B or more, because models this small would score close to chance or zero.
 
 ### Workloads
 
@@ -264,15 +269,16 @@ HellaSwag, ARC-Easy, PIQA, LAMBADA and BLiMP suit models of this size. Reasoning
 
 ### 14.1 Shared gates
 
-Thresholds are provisional. They may be changed once, at week 5, after run-to-run variation has been measured and before any JEPA variant or compressed model is trained on the main data. After that they are fixed.
+Thresholds are provisional. They may be changed once, at week 4, after run-to-run variation has been measured and before any JEPA variant or compressed model is trained on the main data. After that they are fixed.
 
 | Gate | Week | Pass condition | If it fails |
 |---|---:|---|---|
-| **G0: Speed is possible** | 2 | Untrained models with 1B-class shapes reach at least 70% of the speed the efficiency model predicts. | Fix the implementation, or shrink the decoder. |
-| **G1: Baselines are sound** | 5 | Loss falls smoothly with size, variation between seeds is known, and the 154M token model at least matches GPT-2 small on HellaSwag in the same test harness. | Fix training before comparing anything. |
-| **R0: StepJEPA reproduces** | 5 | JEPA beats the no-JEPA control by at least 10 points on deeper problems, on at least one task. | Spend up to two weeks finding the cause, including asking the authors. Then continue on our own tasks and report the discrepancy. |
-| **G2: Compression works** | 8 | For k = 4 or k = 8, the token-loss control has a quality tax of 1.6 or less. | Redesign once, over two weeks. Text cycles then use the best design found. |
-| **G4: Fold is efficient** | 15 | At 139M: time per request at least 1.2× better than the best baseline, with a 95% confidence interval above 1.0. Writing is no slower than speculative decoding, energy is no higher, and exact copying meets section 12. | Withdraw the efficiency claim. JEPA research continues. |
+| **G0: Speed is possible** | 2 | On the laptop CPU, untrained models with shapes up to 300M parameters and 16-bit weights, run within the 1.5 GB memory cap, reach at least 70% of the speed the efficiency model predicts. | Fix the implementation, or shrink the decoder. |
+| **G1: Baselines are sound** | 4 | Token models of 1M–6M parameters on TinyStories: loss falls smoothly with size, and variation between seeds is known. | Fix training before comparing anything. |
+| **R0: StepJEPA reproduces** | 6 | With the R-5M model (3.6M parameters), JEPA beats the no-JEPA control by at least 10 points on deeper problems, on at least one task. StepJEPA's smallest model had 19M parameters, so a failure is first rechecked with one 10M run. | Spend up to two weeks finding the cause, including asking the authors. Then continue on our own tasks and report the discrepancy. |
+| **G2: Compression works** | 8 | On TinyStories, for k = 4 or k = 8, the token-loss control has a quality tax of 1.6 or less. | Redesign once, over two weeks. Text cycles then use the best design found. |
+| **C1: Compute applied for** | 8 | At least two applications for free research compute have been submitted, with the R0 result attached. | Keep applying each month. Stage 1 continues on the laptop either way. |
+| **G4: Fold is efficient** | Stage 2 | At 139M: time per request at least 1.2× better than the best baseline, with a 95% confidence interval above 1.0. Writing is no slower than speculative decoding, energy is no higher, and exact copying meets section 12. | Withdraw the efficiency claim. JEPA research continues. |
 
 ### 14.2 Variant gates
 
@@ -283,7 +289,18 @@ Each cycle ends with a decision for its variant.
 | Reasoning | At least 10 points more accurate than the no-JEPA control at the first depth beyond training, averaged over 3 seeds, with a 95% confidence interval above zero |
 | Text | Equivalent size at least 5% larger than both the token-loss and multi-token controls, with a loss gap more than twice the seed-to-seed standard deviation, and no worse than the controls at equal training FLOPs |
 
+A text variant that passes on TinyStories has passed in Stage 1 only. It is retested at 54M on general text as soon as compute allows, because small models on simple text may not predict larger ones.
+
 ### 14.3 After Stage 1
+
+What happens next depends mostly on whether compute has been found.
+
+| | A variant has passed | No variant has passed yet |
+|---|---|---|
+| **Compute found** | Stage 2: rerun the passing variant at 54M and 139M on general text, then measure G4 | Stage 2 baselines at 54M, while variant cycles continue on the laptop |
+| **No compute** | Publish the result, and use it to apply again. Continue with V5–V7 on the laptop. | Continue variant cycles on the laptop, under the review rule in section 6.3 |
+
+After Stage 2:
 
 | | A variant has passed | No variant has passed yet |
 |---|---|---|
@@ -297,7 +314,10 @@ Each cycle ends with a decision for its variant.
 | No JEPA variant works on text | Critical | A sequence of variants that each address a known failure, plus the separate reasoning track |
 | The program runs on without reaching a conclusion | High | Three-week cycles, fixed gates and the review rule |
 | Bias towards JEPA in our own comparisons | High | Controls get equal tuning, gates are locked before results, and failures are published |
-| The StepJEPA result does not reproduce | High | Gate R0 in week 5, before any cycle depends on it |
+| No compute is found | Critical for H3 and any useful model, low for H1 | Stage 1 needs none. Apply for free compute from week 4, with results attached, and repeat each month. |
+| Results on 10M models and TinyStories do not carry over to larger models | High | Treat text passes as provisional, and retest them first when compute arrives |
+| Experiments starve other work on the shared laptop | Medium | One job at a time, each capped at 1.5 GB of RAM and 4 threads |
+| The StepJEPA result does not reproduce | High | Gate R0 in week 6, before any cycle depends on it |
 | Speculative decoding is simply faster | High | Measure it early. It affects the efficiency claim only. |
 | Quality tax too high at k = 8 | High | Sweep k early, and test whether JEPA lowers the tax |
 | Small-model speed results do not carry over to larger models | High | Also time untrained models with 1B- and 3B-class shapes |
@@ -308,15 +328,44 @@ Each cycle ends with a decision for its variant.
 
 ## 16. Resources
 
-| Resource | Stage 1 estimate |
-|---|---|
-| People | One researcher full time on JEPA, one engineer about half time on data, baselines and CPU measurement |
-| Duration | 16 weeks, provisionally 4 January to 23 April 2027 |
-| Training compute | About 1,100 H100-hours, including 50% contingency |
-| Compute cost | About $2,800, assuming $2.50 per H100-hour |
-| Test hardware | One x86 laptop at minimum, and ideally one ARM laptop |
+### 16.1 Stage 1: one laptop
 
-**Each later cycle** at the same scale costs about 100–150 H100-hours, or $250–400. At this scale, people's time limits progress more than compute does. A second researcher would double the number of variants tested.
+| Resource | Stage 1 |
+|---|---|
+| People | One person, with Claude Code doing much of the implementation |
+| Duration | 16 weeks, provisionally 4 January to 23 April 2027 |
+| Hardware | One laptop: Intel Core Ultra 9 185H, 16 cores, 30 GB RAM shared with other work, integrated Intel Arc GPU |
+| Limits per job | 1.5 GB of RAM, 4 CPU threads, one job at a time |
+| Training compute | About 470 machine hours under those limits, including 25% contingency: about 4 hours a day on average, mostly overnight |
+| Money | None |
+
+Measured training speed on this laptop, at 4 threads, under the 1.5 GB limit:
+
+| Model | Parameters | Batch | Peak memory | Time per 100k reasoning problems or 100M tokens |
+|---|---:|---:|---:|---:|
+| Reasoning R-2M | 1.3M | 16 | 650 MB | 0.5 h |
+| Reasoning R-5M | 3.6M | 16 | 980 MB | 0.9 h |
+| Reasoning R-10M | 8.2M | 8 | 980 MB | 1.5 h |
+| Token T-6 | 5.7M | 16 | 1,250 MB | 5.6 h |
+| Compressed Fold-8M | 7.7M | 16 | 1,350 MB | 7.3 h |
+
+Other programs kept the system load near 6 during these measurements, so text speeds vary by up to 25%. The integrated GPU is tested in week 1. It shares system RAM, so it is used only if it is clearly faster within the same memory limit.
+
+### 16.2 Getting more compute
+
+Stage 2 needs about 1,100 H100-hours, or about $2,800 at $2.50 per hour. A 1B model needs thousands more. The project has no budget, so seeking compute is part of the plan:
+
+| Source | What it offers | Use |
+|---|---|---|
+| Kaggle notebooks | About 30 free GPU-hours a week on older GPUs, in sessions of up to 12 hours. Check current terms. | Reruns at 19M–54M, and extra seeds, from week 4 |
+| Google Colab free tier | Short GPU sessions with no guaranteed availability | Quick checks only |
+| EuroHPC AI Factories | Free access to EU supercomputers by application. The Playground mode is for entry-level users; academic and public-sector users apply through the AI for Science mode. Eligibility and open calls change. Check them before applying. | Stage 2 |
+| National supercomputing centres and research grants | Compute allocations, often with a university partner | Stage 2 and Fold-1B |
+| Compute credits from cloud and hardware companies | Credits for open research, by application | Stage 2 |
+
+Applications are stronger with results, so the first ones go out after R0, with the reasoning results attached.
+
+### 16.3 Larger models
 
 Larger models cost far more. With standard dense training, a 1B model on 1T tokens needs roughly 4,000–6,000 H100-hours. A 3B model on 10T tokens needs roughly 125,000–170,000. Fold-3B needs dedicated funding and is not planned without it.
 
@@ -330,6 +379,8 @@ As variants succeed, Fold grows in this order. Each step must show its own benef
 4. **A full hierarchy** of slower, more abstract levels.
 5. **Adaptive computation**, spending more latent steps on harder problems and fewer on battery power.
 6. **Other modalities**: vision, audio and structured data in a shared predictive space.
+
+**A coding model is reachable sooner.** Training a coding model from scratch is beyond any compute Fold can expect. Instead, if a variant works, it can be added to an existing open-weight code model. The model's own layers become the core, and a JEPA predictor and a small block decoder are trained on top, at a small fraction of the original training cost. This route needs Stage 2 compute and a passing text variant. It is the most likely way for Fold to become a local programming assistant. Matching the best local coding models is not a Stage 1 or Stage 2 goal.
 
 The intended user experience stays simple:
 
@@ -353,6 +404,8 @@ The proposed software licence is Apache-2.0, subject to dependency checks. We re
 | Core of the program | Making JEPA work for language | Decided |
 | How JEPA is developed | Three-week variant cycles against matched controls | Decided |
 | Starting modality | Text | Decided |
+| Stage 1 compute | One laptop, no paid compute; free compute sought from week 4 | Decided |
+| Order of tracks | Reasoning first, then simple text | Decided |
 | First reference result | Reproduce StepJEPA | Proposed |
 | Blocks | Fixed size in Stage 1 | Proposed |
 | Research stack | Python and PyTorch | Proposed |
@@ -371,6 +424,19 @@ arXiv titles and identifiers were checked on 2026-12-09. The OpenReview entry wa
 - Competing methods: [Speculative decoding](https://arxiv.org/abs/2211.17192), [EAGLE-3](https://arxiv.org/abs/2503.01840)
 
 ## 21. Changes
+
+### v2.1 to v2.2
+
+| Change | Reason |
+|---|---|
+| Stage 1 runs on one laptop with no paid compute | The project has no budget |
+| Stage 1 models shrunk to 2M–10M parameters, with text on TinyStories | They train in hours on the laptop |
+| 54M and 139M text models and gate G4 moved to Stage 2 | They need about 1,100 H100-hours |
+| Gate C1 and section 16.2 added: applying for free compute | Stage 2 depends on it |
+| G1 no longer compares with GPT-2 small on HellaSwag | Models of 10M on TinyStories score at chance there |
+| R0 moved to week 6, and run with R-5M (3.6M parameters) | Laptop speed. StepJEPA's smallest model had 19M. |
+| Limits of 1.5 GB RAM and 4 threads per job, one job at a time | The laptop is shared with other work |
+| Coding-model route added to the long-term vision | Retrofitting an open code model costs far less than training one |
 
 ### v2.0 to v2.1
 

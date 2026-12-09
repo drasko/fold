@@ -4,7 +4,7 @@
 
 Fold is a research program to make the Joint-Embedding Predictive Architecture (JEPA) work for language: models that predict the meaning of what comes next, reason in latent space, and run well on ordinary laptops.
 
-Nothing here is a finished model. This repository holds Stage 1 research code.
+Nothing here is a finished model. This repository holds Stage 1 research code. Stage 1 runs on one laptop with no paid compute: models of 2M–10M parameters, reasoning first, then TinyStories. Every job is capped at 1.5 GB of RAM and 4 threads, one job at a time.
 
 - [Product requirements](docs/internals/PRD.md): goals, hypotheses, JEPA variants and decision gates
 - [Implementation plan](docs/internals/IMPLEMENTATION-PLAN.md): how Stage 1 is carried out
@@ -39,8 +39,9 @@ Built and tested (`uv run pytest -q`):
   accuracy by depth and decoded-thought checking
 - Cost model reproducing the PRD's efficiency tables
 
-Not built yet: the ggml CPU speed harness (needs a quiet machine for gate G0), cached generation,
-FineWeb-Edu shards, the CALM-style and mixture-of-experts baselines, and variant V3.
+Not built yet: the run queue, the full TinyStories shard, the G0 speed test, cached generation,
+and variant V3. The ggml harness, FineWeb-Edu shards, and the CALM-style and mixture-of-experts
+baselines wait for Stage 2 compute.
 
 ## Layout
 
