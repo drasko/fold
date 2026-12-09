@@ -1,0 +1,11 @@
+# Smoke test (plan task 0.4): a small token model must learn TinyStories on a laptop CPU.
+out_dir: runs/smoke/token
+seed: 0
+device: cpu
+threads: 8
+model: {kind: token, vocab: 4096, d: 256, layers: 6, head_dim: 64, max_len: 256}
+data: {train: data/tinystories/train.bin, val: data/tinystories/val.bin, seq_len: 256, eval_batches: 8}
+optim: {lr: 3.0e-3, warmup: 50, steps: 800, batch_size: 16, weight_decay: 0.1, grad_clip: 1.0}
+log_every: 20
+eval_every: 200
+ckpt_every: 400

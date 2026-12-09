@@ -1,0 +1,10 @@
+# Written-reasoning control: a character-level token model of the same size (about 19.2M)
+# that writes every step before the answer.
+out_dir: runs/reasoning/written
+seed: 0
+data: {dir: data/reasoning-100k, task: arithmetic, order: fixed}
+model: {kind: written, d: 448, layers: 8, head_dim: 64, max_len: 2048}
+optim: {lr: 5.0e-4, warmup: 500, steps: 20000, batch_size: 128, weight_decay: 0.1, grad_clip: 1.0}
+eval: {every: 2000, n: 500, batch_size: 128, max_new: 400}
+log_every: 100
+ckpt_every: 2000
