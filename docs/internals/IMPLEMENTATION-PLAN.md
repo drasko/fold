@@ -286,7 +286,7 @@ Test problems use variable names and numbers never seen in training. Check that 
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 0.1 | Set up git, packaging, tests and CI | Researcher | Tests run on every push |
+| 0.1 | Set up git, packaging and tests | Researcher | `uv run pytest -q` passes locally (no CI, to save GitHub credits) |
 | 0.2 | Build the text data pipeline and tokenizer | Engineer | 10B tokens are sharded and a checksum reproduces |
 | 0.3 | Write the trainer: AdamW, mixed precision, checkpoints, resume | Researcher | Resuming gives the same loss curve as an uninterrupted run |
 | 0.4 | Implement token and compressed models | Researcher | Size and causality tests pass, and both learn TinyStories |
@@ -486,7 +486,7 @@ At an assumed $2.50 per H100-hour, that is about $2,800. Storage, staff and test
 
 | Days | Researcher | Engineer |
 |---|---|---|
-| 1–2 | Create the repository and CI. Read StepJEPA's method section in detail. | Pin datasets. Build llama.cpp and time an existing small model, to learn how noisy the laptop is. |
+| 1–2 | Create the repository and tests. Read StepJEPA's method section in detail. | Pin datasets. Build llama.cpp and time an existing small model, to learn how noisy the laptop is. |
 | 3–4 | Trainer and token model | Tokenizer and shards |
 | 5–6 | Compressed model and causality test | ggml harness for token models |
 | 7–8 | Reasoning generators, a first draft | Compressed model in the harness |
