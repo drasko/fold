@@ -13,7 +13,9 @@ Nothing here is a finished model. This repository holds Stage 1 research code. S
 
 ```bash
 uv sync --extra cpu      # laptop
-uv sync --extra cuda     # GPU machine
+uv sync --extra cuda     # NVIDIA GPU machine
+uv sync --extra xpu      # Intel GPU; needs intel-compute-runtime and level-zero-loader. Set device: xpu
+                         # in a config to use it; it is never picked automatically.
 uv run pytest -q
 ```
 

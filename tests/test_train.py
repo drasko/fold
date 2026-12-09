@@ -55,3 +55,13 @@ def test_resume_matches_uninterrupted_run(shards, tmp_path, objective):
     np.testing.assert_allclose(losses(part), losses(full), rtol=1e-6)
     record = json.loads((part / "run.json").read_text())
     assert record["tokens"] == 6 * 4 * 32 and record["final"]["step"] == 6
+
+
+def test_gradient_accumulation_resumes_and_counts_tokens(shards, tmp_path):
+    torch.use_deterministic_algorithms(True)
+    cfg = lambda out, steps: {**config(shards, out, steps), "optim": {**config(shards, out, steps)["optim"], "accum": 2}}
+    train(cfg(tmp_path / "full", 6))
+    train(cfg(tmp_path / "part", 3))
+    train(cfg(tmp_path / "part", 6), resume=True)
+    np.testing.assert_allclose(losses(tmp_path / "part"), losses(tmp_path / "full"), rtol=1e-6)
+    assert json.loads((tmp_path / "part" / "run.json").read_text())["tokens"] == 6 * 2 * 4 * 32

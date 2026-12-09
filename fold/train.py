@@ -26,6 +26,7 @@ import torch
 import yaml
 
 from .data.text import file_digest
+from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
 from .models.build import Objective, build_model, count_params
 
 
@@ -106,9 +107,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     out = Path(cfg["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     seed = cfg.get("seed", 0)
-    device = cfg.get("device", "cuda" if torch.cuda.is_available() else "cpu")
-    if device == "cpu" and cfg.get("threads"):
-        torch.set_num_threads(cfg["threads"])
+    device = pick_device(cfg)
     torch.manual_seed(seed)
 
     model = build_model(cfg["model"]).to(device)
@@ -130,18 +129,18 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         opt.load_state_dict(state["opt"])
         train_data.gen.set_state(state["data_rng"])
         torch.set_rng_state(state["torch_rng"])
-        if device.startswith("cuda") and state.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state(state["cuda_rng"])
+        set_rng_state(device, state.get("device_rng", state.get("cuda_rng")))
         step, elapsed = state["step"], state["elapsed"]
     else:
         (out / "metrics.jsonl").unlink(missing_ok=True)
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
 
-    amp = torch.autocast("cuda", dtype=torch.bfloat16) if device.startswith("cuda") else torch.autocast("cpu", enabled=False)
+    amp = autocast(device, cfg)
+    accum = ocfg.get("accum", 1)  # micro-batches of batch_size per optimiser step
     log_every, eval_every = cfg.get("log_every", 10), cfg.get("eval_every", 100)
     ckpt_every = cfg.get("ckpt_every", 500)
     metrics_f = open(out / "metrics.jsonl", "a")
-    tokens_per_step = ocfg["batch_size"] * dcfg["seq_len"]
+    tokens_per_step = ocfg["batch_size"] * dcfg["seq_len"] * accum
     last: dict[str, Any] = {}
     clipped = seen = 0  # steps whose gradient hit the clipping limit, since the last log line
     t0 = time.time()
@@ -154,7 +153,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
                 "opt": opt.state_dict(),
                 "data_rng": train_data.gen.get_state(),
                 "torch_rng": torch.get_rng_state(),
-                "cuda_rng": torch.cuda.get_rng_state() if device.startswith("cuda") else None,
+                "device_rng": rng_state(device),
                 "step": step,
                 "elapsed": elapsed + time.time() - t0,
             },
@@ -164,11 +163,12 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     while step < ocfg["steps"]:
         for g in opt.param_groups:
             g["lr"] = lr_at(step, ocfg)
-        batch = train_data.batch(ocfg["batch_size"]).to(device)
-        with amp:
-            loss, logs = objective(model, batch, step)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        for _ in range(accum):
+            batch = train_data.batch(ocfg["batch_size"]).to(device)
+            with amp:
+                loss, logs = objective(model, batch, step)
+            (loss / accum).backward()
         gnorm = torch.nn.utils.clip_grad_norm_(params, ocfg.get("grad_clip", 1.0)).item()
         clipped += gnorm > ocfg.get("grad_clip", 1.0)
         seen += 1
@@ -191,7 +191,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     metrics_f.close()
 
     wall = elapsed + time.time() - t0
-    n_dev = torch.cuda.device_count() if device.startswith("cuda") else 0
+    n_dev = gpu_count(device)
     record = {
         "config": cfg,
         "git_commit": git_commit(),

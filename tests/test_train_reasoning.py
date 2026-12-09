@@ -59,3 +59,18 @@ def test_resume_matches_uninterrupted(data, tmp_path):
     train(cfg(tmp_path / "part", 2))
     train(cfg(tmp_path / "part", 4), resume=True)
     assert losses(tmp_path / "part") == pytest.approx(losses(tmp_path / "full"), rel=1e-5)
+
+
+def test_gradient_accumulation_resumes(data, tmp_path):
+    def losses(out):
+        return [json.loads(line)["loss"] for line in (out / "metrics.jsonl").read_text().splitlines()]
+
+    def cfg(out, steps):
+        c = {**config(data, out, "latent", steps), "eval": {"every": 1000, "n": 2, "max_steps": 2}}
+        c["optim"] = {**c["optim"], "batch_size": 2, "accum": 2}
+        return c
+
+    train(cfg(tmp_path / "full", 4))
+    train(cfg(tmp_path / "part", 2))
+    train(cfg(tmp_path / "part", 4), resume=True)
+    assert losses(tmp_path / "part") == pytest.approx(losses(tmp_path / "full"), rel=1e-5)

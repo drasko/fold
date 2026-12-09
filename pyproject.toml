@@ -12,21 +12,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Pick exactly one: `uv sync --extra cpu` on laptops, `uv sync --extra cuda` on GPU machines.
+# Pick exactly one: `uv sync --extra cpu` on laptops, `uv sync --extra cuda` on NVIDIA machines,
+# `uv sync --extra xpu` for Intel GPUs (needs intel-compute-runtime and level-zero-loader).
 cpu = ["torch>=2.14"]
 cuda = ["torch>=2.14"]
+xpu = ["torch>=2.14", "triton-xpu"]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }, { extra = "xpu" }]]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu130", extra = "cuda" },
+    { index = "pytorch-xpu", extra = "xpu" },
 ]
+triton-xpu = [{ index = "pytorch-xpu", extra = "xpu" }]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -36,6 +40,11 @@ explicit = true
 [[tool.uv.index]]
 name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-xpu"
+url = "https://download.pytorch.org/whl/xpu"
 explicit = true
 
 [build-system]

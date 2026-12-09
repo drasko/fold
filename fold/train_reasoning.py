@@ -28,6 +28,7 @@ import yaml
 from .data.reasoning import arithmetic, deduction
 from .data.reasoning.common import Problem, read_jsonl
 from .data.reasoning.encode import ANS, EOS, PAD, SEP, VOCAB, collate, decode, encode, written_text
+from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
 from .models.build import count_params
 from .models.reasoning import ReasoningConfig, ReasoningModel, ReasoningObjective
 from .models.token import TokenConfig, TokenLM
@@ -147,9 +148,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     out = Path(cfg["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     seed = cfg.get("seed", 0)
-    device = cfg.get("device", "cuda" if torch.cuda.is_available() else "cpu")
-    if device == "cpu" and cfg.get("threads"):
-        torch.set_num_threads(cfg["threads"])
+    device = pick_device(cfg)
     torch.manual_seed(seed)
     model, kind = build(cfg)
     model.to(device)
@@ -170,11 +169,13 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         opt.load_state_dict(st["opt"])
         gen.set_state(st["data_rng"])
         torch.set_rng_state(st["torch_rng"])
+        set_rng_state(device, st.get("device_rng"))
         step, elapsed = st["step"], st["elapsed"]
     else:
         (out / "metrics.jsonl").unlink(missing_ok=True)
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
-    amp = torch.autocast("cuda", dtype=torch.bfloat16) if device.startswith("cuda") else torch.autocast("cpu", enabled=False)
+    amp = autocast(device, cfg)
+    accum = ocfg.get("accum", 1)  # micro-batches of batch_size per optimiser step
     metrics = open(out / "metrics.jsonl", "a")
     t0 = time.time()
     last: dict[str, Any] = {}
@@ -182,20 +183,21 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
 
     def save() -> None:
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "data_rng": gen.get_state(),
-                    "torch_rng": torch.get_rng_state(), "step": step, "elapsed": elapsed + time.time() - t0}, ckpt)
+                    "torch_rng": torch.get_rng_state(), "device_rng": rng_state(device), "step": step, "elapsed": elapsed + time.time() - t0}, ckpt)
 
     while step < ocfg["steps"]:
         for g in opt.param_groups:
             g["lr"] = lr_at(step, ocfg)
-        idx = torch.randint(0, len(train_set), (ocfg["batch_size"],), generator=gen).tolist()
-        problems = [train_set[i] for i in idx]
-        with amp:
-            if kind == "latent":
-                loss, logs = model.losses(collate(problems).to(device), obj, step)
-            else:
-                loss, logs = written_loss(model, problems, device)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        for _ in range(accum):
+            idx = torch.randint(0, len(train_set), (ocfg["batch_size"],), generator=gen).tolist()
+            problems = [train_set[i] for i in idx]
+            with amp:
+                if kind == "latent":
+                    loss, logs = model.losses(collate(problems).to(device), obj, step)
+                else:
+                    loss, logs = written_loss(model, problems, device)
+            (loss / accum).backward()
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), ocfg.get("grad_clip", 1.0)).item()
         clipped += gnorm > ocfg.get("grad_clip", 1.0)
         seen += 1
@@ -215,7 +217,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
             save()
     metrics.close()
     wall = elapsed + time.time() - t0
-    n_dev = torch.cuda.device_count() if device.startswith("cuda") else 0
+    n_dev = gpu_count(device)
     record = {"config": cfg, "git_commit": git_commit(), "seed": seed, "params_model": count_params(model),
               "device": device, "wall_hours": wall / 3600, "gpu_hours": wall / 3600 * n_dev,
               "problems_seen": step * ocfg["batch_size"], "final": last}
