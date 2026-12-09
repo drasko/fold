@@ -32,7 +32,7 @@ uv run python -m fold.generate runs/smoke/compressed_v2 --prompt "Once upon a ti
 Built and tested (`uv run pytest -q`):
 
 - Token model, compressed model with the exact lookup path, and the JEPA predictor
-- Losses: V1 (squared error), V2 (energy score), SIGReg, and the multi-token prediction control
+- Losses: V1 (squared error), V2 (energy score), the collapse regularisers SIGReg and VISReg, and the multi-token prediction control
 - Text trainer with exact resume and run records; TinyStories smoke data
 - Reasoning data: arithmetic graphs (fixed and free step order) and logical deduction, with checkers
 - StepJEPA-style latent reasoning model, the written-reasoning control, and their trainer with
@@ -47,7 +47,7 @@ FineWeb-Edu shards, the CALM-style and mixture-of-experts baselines, and variant
 | Path | Contents |
 |---|---|
 | `fold/models/` | Token model, compressed model, JEPA predictor, latent reasoning model |
-| `fold/losses/` | SIGReg, V1 squared-error and V2 energy losses |
+| `fold/losses/` | SIGReg, VISReg, V1 squared-error and V2 energy losses |
 | `fold/eval/` | Cost model |
 | `fold/train_reasoning.py` | Trainer and evaluation for the reasoning track |
 | `fold/data/` | Tokenizer and shards; `reasoning/` holds the synthetic reasoning tasks |
@@ -58,4 +58,4 @@ FineWeb-Edu shards, the CALM-style and mixture-of-experts baselines, and variant
 
 ## Licence
 
-Apache-2.0 is proposed and not yet confirmed. SIGReg is written from the LeJEPA paper's equations, because LeJEPA's official code is licensed for non-commercial use only.
+Apache-2.0 is proposed and not yet confirmed. SIGReg and VISReg are written from their papers' equations: LeJEPA's official code is licensed for non-commercial use only, and VISReg's paper states no licence.

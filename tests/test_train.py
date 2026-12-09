@@ -41,6 +41,8 @@ def losses(out):
 @pytest.mark.parametrize("objective", [None, {"jepa": {"form": "mse", "weight": 0.1, "horizons": [1, 2]},
                                               "sigreg": {"weight": 0.1, "slices": 16}},
                                        {"mtp": {"weight": 0.5, "horizons": [2, 3]}},
+                                       {"jepa": {"form": "mse", "weight": 0.1, "horizons": [1]},
+                                        "visreg": {"weight": 0.1, "slices": 16}},
                                        {"jepa": {"form": "energy", "weight": 0.1, "horizons": [1], "samples": 4,
                                                  "noise_dim": 8}}])
 def test_resume_matches_uninterrupted_run(shards, tmp_path, objective):

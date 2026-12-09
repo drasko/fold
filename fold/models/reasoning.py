@@ -26,7 +26,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from ..data.reasoning.encode import ANS, BOS, EOS, PAD, VOCAB, Batch, decode
-from ..losses.jepa import energy_loss, mse_loss, sigreg
+from ..losses.jepa import energy_loss, mse_loss, regularise
 from .layers import Attention, Block, RMSNorm, Rotary, causal_mask
 from .predictor import Predictor
 from .token import init_weights
@@ -54,7 +54,8 @@ class ReasoningObjective:
     jepa_weight: float = 1.0
     samples: int = 8  # predictor samples for the energy loss
     dec_weight: float = 1.0
-    sigreg_weight: float = 0.1
+    regulariser: str = "sigreg"  # collapse regulariser: "sigreg" or "visreg"
+    sigreg_weight: float = 0.1  # weight of the chosen regulariser (name kept for old configs)
     sigreg_slices: int = 256
     rollout: int = 2  # passes; pass 1 is teacher-forced, later passes feed back predictions
 
@@ -236,7 +237,7 @@ class ReasoningModel(nn.Module):
             )
             if obj.sigreg_weight:
                 g = torch.Generator(device=dev).manual_seed(1000 * step + r + 1)
-                terms["sig_hat"].append(sigreg(z_hat[step_valid], obj.sigreg_slices, generator=g))
+                terms["sig_hat"].append(regularise(obj.regulariser, z_hat[step_valid], obj.sigreg_slices, g))
             lat = torch.cat([self.begin.expand(B, 1, K, d).to(z_hat.dtype), z_hat], dim=1)
 
         mean = {k: torch.stack(v).mean() for k, v in terms.items() if v}
@@ -246,7 +247,7 @@ class ReasoningModel(nn.Module):
         if "jepa" in mean:
             total = total + obj.jepa_weight * mean["jepa"]
         if obj.sigreg_weight:
-            sig_z = sigreg(z, obj.sigreg_slices, generator=torch.Generator(device=dev).manual_seed(step))
+            sig_z = regularise(obj.regulariser, z, obj.sigreg_slices, torch.Generator(device=dev).manual_seed(step))
             total = total + obj.sigreg_weight * (sig_z + mean["sig_hat"])
             logs["sig_z"] = sig_z.item()
         logs["loss"] = total.item()

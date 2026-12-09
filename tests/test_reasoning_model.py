@@ -45,10 +45,11 @@ def test_block_t_does_not_see_step_t_or_later():
     assert torch.allclose(out[1:], base[1:], atol=1e-5), "problems must not see each other"
 
 
-@pytest.mark.parametrize("jepa,noise", [("mse", 0), ("energy", 8), ("none", 0)])
-def test_training_loss_falls(jepa, noise):
+@pytest.mark.parametrize("jepa,noise,reg", [("mse", 0, "sigreg"), ("energy", 8, "sigreg"), ("none", 0, "sigreg"),
+                                            ("mse", 0, "visreg")])
+def test_training_loss_falls(jepa, noise, reg):
     model = tiny(noise)
-    obj = ReasoningObjective(jepa=jepa, samples=4, sigreg_slices=32)
+    obj = ReasoningObjective(jepa=jepa, samples=4, regulariser=reg, sigreg_slices=32)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
     b = batch(8)
     first = None

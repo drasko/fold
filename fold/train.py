@@ -143,6 +143,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     metrics_f = open(out / "metrics.jsonl", "a")
     tokens_per_step = ocfg["batch_size"] * dcfg["seq_len"]
     last: dict[str, Any] = {}
+    clipped = seen = 0  # steps whose gradient hit the clipping limit, since the last log line
     t0 = time.time()
 
     def save() -> None:
@@ -169,12 +170,16 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         opt.zero_grad(set_to_none=True)
         loss.backward()
         gnorm = torch.nn.utils.clip_grad_norm_(params, ocfg.get("grad_clip", 1.0)).item()
+        clipped += gnorm > ocfg.get("grad_clip", 1.0)
+        seen += 1
         opt.step()
         step += 1
         if step % log_every == 0 or step == ocfg["steps"]:
             wall = elapsed + time.time() - t0
-            last = {"step": step, "lr": opt.param_groups[0]["lr"], "grad_norm": gnorm, **logs,
+            last = {"step": step, "lr": opt.param_groups[0]["lr"], "grad_norm": gnorm,
+                    "clipped_frac": clipped / seen, **logs,
                     "tokens": step * tokens_per_step, "wall_s": round(wall, 1)}
+            clipped = seen = 0
             if step % eval_every == 0 or step == ocfg["steps"]:
                 last["val_loss"] = evaluate(model, val_batches, device)
                 last.update(objective.monitor(model, val_batches[0].to(device)))

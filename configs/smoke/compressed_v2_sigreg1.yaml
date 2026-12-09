@@ -1,0 +1,15 @@
+# Smoke test: V2 probabilistic JEPA with SIGReg at weight 1.0 (control for the VISReg run).
+out_dir: runs/smoke/compressed_v2_sigreg1
+seed: 0
+device: cpu
+threads: 8
+model: {kind: compressed, vocab: 4096, k: 4, d_tok: 192, enc_layers: 1, dec_layers: 2,
+        d_core: 320, core_layers: 4, head_dim: 64, window: 64, lookup: true, lookup_dim: 32, max_len: 256}
+data: {train: data/tinystories/train.bin, val: data/tinystories/val.bin, seq_len: 256, eval_batches: 8}
+optim: {lr: 3.0e-3, warmup: 50, steps: 800, batch_size: 16, weight_decay: 0.1, grad_clip: 1.0}
+log_every: 20
+eval_every: 200
+ckpt_every: 400
+objective:
+  jepa: {form: energy, weight: 0.1, horizons: [1, 2], samples: 8, noise_dim: 64}
+  sigreg: {weight: 1.0, slices: 256}

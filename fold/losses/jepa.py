@@ -1,7 +1,9 @@
-"""JEPA losses: SIGReg, the V1 squared-error loss, the V2 energy loss, and target alignment.
+"""JEPA losses: the collapse regularisers SIGReg and VISReg, the V1 squared-error loss, the V2
+energy loss, and target alignment.
 
 SIGReg is written from the equations in the LeJEPA paper (arXiv 2511.08544), not from its
-official code, which is licensed for non-commercial use only.
+official code, which is licensed for non-commercial use only. VISReg is written from the
+equations in arXiv 2606.02572, whose code licence is not stated.
 """
 
 from __future__ import annotations
@@ -36,6 +38,58 @@ def sigreg(
     phi = torch.exp(-0.5 * t**2)  # CF of N(0, 1), also used as the weight
     err = ((re - phi) ** 2 + im**2) * phi
     return torch.trapezoid(err, t, dim=-1).mean()
+
+
+def visreg(
+    x: torch.Tensor,
+    num_slices: int = 256,
+    generator: torch.Generator | None = None,
+    w_scale: float = 1.0,
+    w_shape: float = 1.0,
+    w_center: float = 1.0,
+    eps: float = 1e-4,
+) -> torch.Tensor:
+    """Variance-Invariance-Sketching regulariser (VISReg, arXiv 2606.02572), without its
+    invariance (prediction) term, which Fold's JEPA losses provide.
+
+    Three terms, so scale and shape are controlled separately:
+      scale:  mean_j (1 - σ_j)²                       per-dimension spread near 1
+      shape:  mean_{k,i} (sort(z̃ w_k)_i - q_i)²       sliced 2-Wasserstein distance to N(0, 1),
+              where z̃ = (x - μ) / sg(σ), w_k are random unit directions and
+              q_i = Φ⁻¹(i / (N + 1)) are standard normal quantiles
+      center: ||μ||²
+    The paper's motivation: SIGReg's gradient shrinks as embeddings collapse, while the scale
+    term pushes back hardest exactly then. The shape term uses the mean over samples and slices,
+    as in the paper's Algorithm 1 (its Eq. 5 sums over samples instead).
+    x: [..., D]; all leading dimensions are treated as samples.
+    """
+    x = x.reshape(-1, x.shape[-1]).float()
+    N, D = x.shape
+    mu = x.mean(0)
+    xc = x - mu
+    sigma = (xc.pow(2).mean(0) + eps).sqrt()
+    scale = (1 - sigma).pow(2).mean()
+    z = xc / sigma.detach()
+    W = torch.randn(D, num_slices, device=x.device, generator=generator)
+    W = W / W.norm(dim=0, keepdim=True)
+    proj = (z @ W).sort(dim=0).values  # [N, K]
+    u = torch.arange(1, N + 1, device=x.device, dtype=x.dtype) / (N + 1)
+    q = torch.special.ndtri(u)  # standard normal quantiles
+    shape = (proj - q[:, None]).pow(2).mean()
+    center = mu.pow(2).sum()
+    return w_scale * scale + w_shape * shape + w_center * center
+
+
+REGULARISERS = {"sigreg": sigreg, "visreg": visreg}
+
+
+def regularise(kind: str, x: torch.Tensor, num_slices: int, generator: torch.Generator | None) -> torch.Tensor:
+    """Apply the chosen collapse regulariser ("sigreg" or "visreg")."""
+    try:
+        fn = REGULARISERS[kind]
+    except KeyError:
+        raise ValueError(f"unknown regulariser {kind!r}; choose from {sorted(REGULARISERS)}") from None
+    return fn(x, num_slices=num_slices, generator=generator)
 
 
 def mse_loss(pred: torch.Tensor, target: torch.Tensor) -> torch.Tensor:

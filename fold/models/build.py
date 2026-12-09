@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from ..losses.jepa import collapse_stats, energy_loss, horizon_pairs, mse_loss, sigreg
+from ..losses.jepa import collapse_stats, energy_loss, horizon_pairs, mse_loss, regularise
 from .compressed import CompressedConfig, CompressedLM
 from .predictor import Predictor
 from .token import TokenConfig, TokenLM
@@ -29,7 +29,9 @@ class Objective(nn.Module):
 
     objective config:
         jepa: null | {form: mse | energy, weight, horizons: [1, 2], samples, noise_dim}
-        sigreg: {weight, slices}     (applied to targets z; needs a compressed model)
+        sigreg | visreg: {weight, slices}
+                                     (collapse regulariser on targets z; at most one; needs a
+                                      compressed model)
         mtp: {weight, horizons: [2]} (control C+MTP: predict the tokens of block b + j - 1 from
                                       core state h_b with a linear head and the tied embeddings)
 
@@ -41,7 +43,11 @@ class Objective(nn.Module):
         super().__init__()
         cfg = cfg or {}
         self.jepa = cfg.get("jepa")
-        self.sig = cfg.get("sigreg")
+        regs = [k for k in ("sigreg", "visreg") if cfg.get(k)]
+        if len(regs) > 1:
+            raise ValueError("choose one collapse regulariser: sigreg or visreg")
+        self.reg_kind = regs[0] if regs else None
+        self.sig = cfg.get(self.reg_kind) if regs else None
         self.mtp = cfg.get("mtp")
         self.predictor = None
         if self.jepa or self.sig or self.mtp:
@@ -93,9 +99,9 @@ class Objective(nn.Module):
             logs["mtp"] = ml.item()
         if self.sig:
             g = torch.Generator(device=tokens.device).manual_seed(step)
-            sl = sigreg(out["z"], num_slices=self.sig.get("slices", 256), generator=g)
+            sl = regularise(self.reg_kind, out["z"], self.sig.get("slices", 256), g)
             total = total + self.sig["weight"] * sl
-            logs["sigreg"] = sl.item()
+            logs[self.reg_kind] = sl.item()
         logs["loss"] = total.item()
         return total, logs
 

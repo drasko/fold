@@ -214,9 +214,14 @@ This follows StepJEPA. An encoder turns each written reasoning step into a few l
 
 For a predictor output $\hat z$ and a stop-gradient target $z$, the encoder's normalized representation of a later block or step:
 
-$$\mathcal L = \mathcal L_{token} + \lambda_J\,\mathcal L_{JEPA}(\hat z, \operatorname{sg}(z)) + \lambda_R\,\mathcal L_{SIGReg}(z)$$
+$$\mathcal L = \mathcal L_{token} + \lambda_J\,\mathcal L_{JEPA}(\hat z, \operatorname{sg}(z)) + \lambda_R\,\mathcal L_{reg}(z)$$
 
-SIGReg is the collapse-prevention term from [LeJEPA](https://arxiv.org/abs/2511.08544). Each variant defines its own $\mathcal L_{JEPA}$, targets and horizon. The implementation plan gives the details.
+$\mathcal L_{reg}$ prevents collapse. Stage 1 compares two regularisers:
+
+- **SIGReg**, from [LeJEPA](https://arxiv.org/abs/2511.08544), pushes the distribution of representations towards an isotropic Gaussian.
+- **VISReg**, from [arXiv 2606.02572](https://arxiv.org/abs/2606.02572) (June 2026), controls each dimension's spread and the distribution's shape separately. Its authors show that SIGReg's gradient fades as representations collapse, and our tests confirm it. VISReg's does not. In vision the two reach about the same accuracy, and VISReg has not been tested on text.
+
+Each variant defines its own $\mathcal L_{JEPA}$, targets and horizon. The implementation plan gives the details.
 
 ## 12. Exact information
 
@@ -296,7 +301,7 @@ Each cycle ends with a decision for its variant.
 | Speculative decoding is simply faster | High | Measure it early. It affects the efficiency claim only. |
 | Quality tax too high at k = 8 | High | Sweep k early, and test whether JEPA lowers the tax |
 | Small-model speed results do not carry over to larger models | High | Also time untrained models with 1B- and 3B-class shapes |
-| Representation collapse | High | Monitor variance and effective rank, use SIGReg, and keep token loss |
+| Representation collapse | High | Monitor variance and effective rank, compare SIGReg with VISReg, and keep token loss |
 | Loss of exact details | High | Exact path and dedicated tests |
 | Another group publishes first | Medium | Publish each cycle's results quickly |
 | Incompatible licences | Medium | Audit before reuse. LeJEPA's official code is non-commercial (CC BY-NC 4.0), so write our own from the paper's equations. |
@@ -360,7 +365,7 @@ The proposed software licence is Apache-2.0, subject to dependency checks. We re
 arXiv titles and identifiers were checked on 2026-12-09. The OpenReview entry was not.
 
 - [A Path Towards Autonomous Machine Intelligence](https://openreview.net/forum?id=BZ5a1r-kVsf)
-- JEPA: [I-JEPA](https://arxiv.org/abs/2301.08243), [V-JEPA](https://arxiv.org/abs/2404.08471), [V-JEPA 2](https://arxiv.org/abs/2506.09985), [LeJEPA](https://arxiv.org/abs/2511.08544), [VL-JEPA](https://arxiv.org/abs/2512.10942)
+- JEPA: [I-JEPA](https://arxiv.org/abs/2301.08243), [V-JEPA](https://arxiv.org/abs/2404.08471), [V-JEPA 2](https://arxiv.org/abs/2506.09985), [LeJEPA](https://arxiv.org/abs/2511.08544), [VISReg](https://arxiv.org/abs/2606.02572), [VL-JEPA](https://arxiv.org/abs/2512.10942)
 - JEPA in language: [LLM-JEPA](https://arxiv.org/abs/2509.14252), [The JEPA Paradox in Language](https://arxiv.org/abs/2607.23531), [StepJEPA](https://arxiv.org/abs/2611.40377)
 - Compressed language models: [SONAR](https://arxiv.org/abs/2308.11466), [Large Concept Models](https://arxiv.org/abs/2412.08821), [Dynamic Large Concept Models](https://arxiv.org/abs/2512.24617), [CALM](https://arxiv.org/abs/2510.27688), [H-Net](https://arxiv.org/abs/2507.07955), [BLT](https://arxiv.org/abs/2412.09871), [MEGABYTE](https://arxiv.org/abs/2305.07185)
 - Competing methods: [Speculative decoding](https://arxiv.org/abs/2211.17192), [EAGLE-3](https://arxiv.org/abs/2503.01840)
@@ -377,6 +382,7 @@ arXiv titles and identifiers were checked on 2026-12-09. The OpenReview entry wa
 | Latent reasoning made the first goal, starting in week 3 | It has the strongest JEPA evidence and is cheap to test |
 | StepJEPA reproduction gate R0 added | Later cycles depend on that result being real |
 | Efficiency failure no longer stops the project | It now withdraws only the efficiency claim |
+| VISReg added as a second collapse regulariser | A smoke test showed collapse under SIGReg, and VISReg targets that failure |
 
 ### v1.0 to v2.0
 

@@ -2,7 +2,7 @@
 
 import torch
 
-from fold.losses.jepa import energy_loss, mse_loss, sigreg
+from fold.losses.jepa import energy_loss, mse_loss, sigreg, visreg
 from fold.models.predictor import Predictor
 
 
@@ -17,6 +17,29 @@ def test_sigreg_small_for_gaussian_large_for_collapsed():
     assert s_normal < 1e-3
     assert s_collapsed > 20 * s_normal
     assert s_squashed > 20 * s_normal
+
+
+def test_visreg_small_for_gaussian_large_for_collapsed():
+    g = torch.Generator().manual_seed(0)
+    normal = torch.randn(4096, 64, generator=g)
+    collapsed = torch.randn(4096, 1, generator=g).expand(4096, 64).contiguous()
+    squashed = 0.1 * torch.randn(4096, 64, generator=g)
+    v = {k: visreg(x, generator=torch.Generator().manual_seed(1)) for k, x in
+         [("normal", normal), ("collapsed", collapsed), ("squashed", squashed)]}
+    assert v["normal"] < 0.05
+    assert v["collapsed"] > 5 * v["normal"] and v["squashed"] > 5 * v["normal"]
+
+
+def test_visreg_keeps_its_gradient_near_collapse():
+    """The reason to prefer VISReg (arXiv 2606.02572): SIGReg's gradient vanishes as embeddings
+    shrink towards a point, VISReg's does not."""
+    x = (0.01 * torch.randn(2048, 64, generator=torch.Generator().manual_seed(3))).requires_grad_(True)
+    grads = {}
+    for fn in (sigreg, visreg):
+        x.grad = None
+        fn(x, generator=torch.Generator().manual_seed(9)).backward()
+        grads[fn.__name__] = x.grad.norm().item()
+    assert grads["visreg"] > 100 * grads["sigreg"], grads
 
 
 def test_energy_loss_prefers_true_distribution_to_its_mean():

@@ -178,6 +178,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     metrics = open(out / "metrics.jsonl", "a")
     t0 = time.time()
     last: dict[str, Any] = {}
+    clipped = seen = 0  # steps whose gradient hit the clipping limit, since the last log line
 
     def save() -> None:
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "data_rng": gen.get_state(),
@@ -196,11 +197,14 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         opt.zero_grad(set_to_none=True)
         loss.backward()
         gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), ocfg.get("grad_clip", 1.0)).item()
+        clipped += gnorm > ocfg.get("grad_clip", 1.0)
+        seen += 1
         opt.step()
         step += 1
         if step % cfg.get("log_every", 50) == 0 or step == ocfg["steps"]:
-            last = {"step": step, "lr": opt.param_groups[0]["lr"], "grad_norm": gnorm, **logs,
-                    "wall_s": round(elapsed + time.time() - t0, 1)}
+            last = {"step": step, "lr": opt.param_groups[0]["lr"], "grad_norm": gnorm,
+                    "clipped_frac": clipped / seen, **logs, "wall_s": round(elapsed + time.time() - t0, 1)}
+            clipped = seen = 0
             if step % ecfg.get("every", 1000) == 0 or step == ocfg["steps"]:
                 for s, probs in tests.items():
                     last[s] = evaluate(model, kind, probs, ecfg, task, device)

@@ -5,7 +5,7 @@ seed: 0
 data: {dir: data/reasoning-100k, task: arithmetic, order: fixed}
 model: {kind: latent, d: 384, layers: 8, head_dim: 64, d_step: 256, enc_layers: 2, dec_layers: 2,
         slots: 2, noise_dim: 0, max_len: 2048, jitter: 32}
-objective: {jepa: mse, jepa_weight: 1.0, samples: 8, dec_weight: 1.0, sigreg_weight: 0.1,
+objective: {jepa: mse, jepa_weight: 1.0, samples: 8, dec_weight: 1.0, regulariser: sigreg, sigreg_weight: 1.0,
             sigreg_slices: 256, rollout: 2}
 optim: {lr: 5.0e-4, warmup: 500, steps: 20000, batch_size: 128, weight_decay: 0.1, grad_clip: 1.0}
 eval: {every: 2000, n: 500, max_steps: 24, batch_size: 128, n_thoughts: 128}

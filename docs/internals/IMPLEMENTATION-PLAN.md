@@ -185,6 +185,12 @@ $$\mathcal L_{SIGReg} = \operatorname*{mean}_{a}\int \left|\frac{1}{B}\sum_b e^{
 
   Start with 256 new directions per step and 17 integration points from −5 to 5. LeJEPA's official code is non-commercial, so write this from the equations and do not copy the code.
 
+- **VISReg** ([arXiv 2606.02572](https://arxiv.org/abs/2606.02572)): the alternative regulariser, with three terms. A scale term keeps each dimension's standard deviation near 1. A shape term sorts random projections of the standardised latents and compares them with standard normal quantiles. A centring term keeps the mean near zero. All three weights default to 1. Its main advantage is that its gradient stays large as representations collapse, where SIGReg's fades. On latents with a spread of 0.01, our test measures a gradient about 1,300 times larger. The paper states no licence for its code, so this too is written from the equations.
+
+  Each run uses one regulariser, selected in the configuration (`sigreg` or `visreg` for text, `objective.regulariser` for reasoning). Cycle 1 tunes both, with the same budget each. The winner becomes the default for later cycles, and that choice is recorded in the cycle note.
+
+  **Smoke-test evidence (9 December, `results/2026-12-09-smoke.md`):** SIGReg at weight 1.0 removed the collapse seen at 0.1. VISReg at 1.0 dominated the gradient: every step hit the clipping limit, and training slowed. Until cycle 1 decides, SIGReg at 1.0 is the default. VISReg is tuned at 0.1 and 0.3, and the clipped share of steps is logged for every run.
+
 - **Collapse monitoring:** log the variance per dimension, the effective rank, and the JEPA loss relative to always predicting the mean. Flag a run if the effective rank falls below 10% of the latent width.
 
 ### 6.2 Text controls
@@ -193,8 +199,8 @@ $$\mathcal L_{SIGReg} = \operatorname*{mean}_{a}\int \left|\frac{1}{B}\sum_b e^{
 |---|---|---|
 | **C** | Token loss | Main control |
 | **C+MTP** | C, plus predicting the tokens of later blocks from the core | Shows whether any added objective helps equally |
-| **C+Reg** | C, plus SIGReg only | Separates regularization from prediction |
-| **J-only** | Encoder and core trained with JEPA and SIGReg only, decoder trained afterwards | Checks the "pure JEPA" idea from v1.0 (cycle 2 only) |
+| **C+Reg** | C, plus the collapse regulariser only | Separates regularization from prediction |
+| **J-only** | Encoder and core trained with JEPA and the regulariser only, decoder trained afterwards | Checks the "pure JEPA" idea from v1.0 (cycle 2 only) |
 
 C, C+MTP and C+Reg are trained once at each block size and seed, then reused by later cycles at that scale.
 
@@ -203,7 +209,7 @@ C, C+MTP and C+Reg are trained once at each block size and seed, then reused by 
 Mean squared error between one prediction and the target.
 
 - **Horizons:** 1 and 2 blocks or steps ahead.
-- **Tuning:** loss weight λ_J in {0.03, 0.1, 0.3, 1.0}, and SIGReg weight λ_R in {0.1, 1.0}. In the 9 December smoke test, a weight of 0.1 did not stop the effective rank of the targets falling to 8% of their width (`results/2026-12-09-smoke.md`).
+- **Tuning:** loss weight λ_J in {0.03, 0.1, 0.3, 1.0}, and regulariser weight λ_R in {0.3, 1.0, 3.0} for SIGReg or {0.1, 0.3} for VISReg. In the 9 December smoke test, a weight of 0.1 did not stop the effective rank of the targets falling to 8% of their width (`results/2026-12-09-smoke.md`).
 
 ### 6.4 V2: probabilistic
 
@@ -475,7 +481,8 @@ At an assumed $2.50 per H100-hour, that is about $2,800. Storage, staff and test
 | Speculative decoding matches plain greedy output | A broken competitor |
 | PyTorch and the CPU harness agree | Measuring the wrong model |
 | Parameter counts match the configuration | Unfair size comparisons |
-| SIGReg is near zero for normal samples and large for collapsed ones | A collapse guard that does nothing |
+| SIGReg and VISReg are near zero for normal samples and large for collapsed ones | A collapse guard that does nothing |
+| VISReg's gradient stays large where SIGReg's fades | Losing the reason to use VISReg |
 | The energy loss is lower for the true distribution than for its mean | A V2 loss that still averages |
 | On a toy two-mode target, V2 and V3 recover both modes and V1 does not | Variants that do not do what they claim |
 | The codebook loss falls on a known clustered dataset, and dead codes are re-seeded | A broken V3 |

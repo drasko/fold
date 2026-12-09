@@ -42,7 +42,7 @@ For each order (`fixed`, `free`) and each seed 0, 1, 2. The fixed-order no-JEPA 
 | V1 | `objective.jepa=mse` |
 | V2 | `objective.jepa=energy model.noise_dim=64` |
 
-Tune `objective.jepa_weight` in {0.3, 1.0, 3.0} and `objective.sigreg_weight` in {0.03, 0.1}. Give the no-JEPA control the same number of tuning runs, spent on `objective.sigreg_weight` and `optim.lr`.
+Tune `objective.jepa_weight` in {0.3, 1.0, 3.0}, and the collapse regulariser as `objective.regulariser=sigreg` with `objective.sigreg_weight` in {0.3, 1.0, 3.0}, or `objective.regulariser=visreg` with weight in {0.1, 0.3}. The weight setting applies to whichever regulariser is chosen. VISReg's gradients dominated at weight 1.0 in the text smoke test (`results/2026-12-09-smoke.md`). Give the no-JEPA control the same number of tuning runs, spent on the regulariser and `optim.lr`.
 
 ## Laptop smoke test
 
