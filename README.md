@@ -8,6 +8,7 @@ Nothing here is a finished model. This repository holds Stage 1 research code. S
 
 - [Product requirements](docs/internals/PRD.md): goals, hypotheses, JEPA variants and decision gates
 - [Implementation plan](docs/internals/IMPLEMENTATION-PLAN.md): how Stage 1 is carried out
+- [Latest work and how to continue it](results/2026-12-11-gpu-and-frozen-model.md): the GPU test and the frozen-model JEPA test
 
 ## Setup
 

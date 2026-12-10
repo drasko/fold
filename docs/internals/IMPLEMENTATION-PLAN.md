@@ -19,7 +19,7 @@ This plan describes how to carry out Stage 1 of the program defined in the [PRD]
 |---|---|
 | Laptop | Intel Core Ultra 9 185H: 6 performance, 8 efficient and 2 low-power cores, 24 MB L3 cache, AVX2 and AVX-VNNI |
 | Memory | 30 GB, shared with other programs. Usually 5–9 GB is free. |
-| GPU | Integrated Intel Arc. It shares system RAM. Tested in week 1 (task 0.3, section 9). |
+| GPU | Integrated Intel Arc. Used only to run frozen models in 16-bit, because training on it does not fit in memory (task 0.3, section 9). |
 | Limits per job | 1.5 GB of RAM, 4 threads, `nice` 10 |
 | Concurrency | One training or benchmark job at a time |
 | Before starting a job | At least 4 GB must be available |
@@ -329,6 +329,8 @@ The free-order version tests the averaging problem directly. Variants that handl
 | 0.6 | Tune token learning rates on T-2.5 at quarter length, then train T-1 and T-2.5 | The chosen rate is not at the edge of the sweep |
 
 **Integrated GPU test.** Install the Intel compute runtime (`yay -S intel-compute-runtime level-zero-loader`) and PyTorch's `xpu` build, then time R-5M and Fold-8M for 20 steps on the GPU against 4 CPU threads. The GPU's memory comes out of system RAM and may not be covered by the job's memory limit, so the test watches total available memory and stops if it falls below 4 GB. Use the GPU only if it is at least 1.5 times faster within the same memory budget.
+
+**Decision (11 December 2026): train on the CPU; run frozen models on the GPU.** Training R-5M or Fold-8M on the GPU does not fit: both were killed at 1.5 GB and at 3 GB, whatever the batch. The cause is not the models. Intel's runtime keeps its compiled GPU code in ordinary RAM and adds more for each kind of operation. The speed is there, though: timed alone, the models' core layers ran 4–9 times faster than on 4 CPU threads. Running an existing model forwards in 16-bit needs fewer operations, fits in 1.5 GB, and was about 15 times faster than the CPU (TinyStories-33M). Details are in `results/2026-12-11-gpu-and-frozen-model.md`.
 
 **Speed test G0.** Speed does not depend on what the weights have learned, so untrained models are enough. Time token and compressed models with shapes up to 300M parameters and 16-bit weights, at k = 2, 4 and 8, in PyTorch on 4 threads, for the PRD's two workloads. Compare with the efficiency model, and simulate speculative decoding at 2, 2.5, 3 and 3.5 tokens gained per pass. Produce a table of the highest quality tax at which Fold still beats speculative decoding. The ggml harness and 1B shapes wait for Stage 2.
 
