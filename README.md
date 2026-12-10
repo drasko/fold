@@ -41,9 +41,32 @@ Built and tested (`uv run pytest -q`):
   accuracy by depth and decoded-thought checking
 - Cost model reproducing the PRD's efficiency tables
 
-Not built yet: the run queue, the full TinyStories shard, the G0 speed test, cached generation,
+- Run queue (`fold/queue.py`): one capped job at a time, waits for free memory, halves the batch
+  on an out-of-memory kill, and resumes after being stopped
+
+Not built yet: the full TinyStories shard, the G0 speed test, cached generation,
 and variant V3. The ggml harness, FineWeb-Edu shards, and the CALM-style and mixture-of-experts
 baselines wait for Stage 2 compute.
+
+## Running experiments
+
+Long runs go through the queue, which enforces the laptop's limits (1.5 GB of RAM, 4 threads,
+nice 10, one job at a time) and waits until 4 GB of memory is available before starting each job.
+List one job per line, `NAME MODULE CONFIG [key=value ...]`:
+
+```bash
+cat > runs/r0.txt <<'EOF'
+arith-v1-s0    fold.train_reasoning configs/reasoning/latent.yaml data.task=arithmetic seed=0 out_dir=runs/r0/arith-v1-s0
+arith-none-s0  fold.train_reasoning configs/reasoning/latent.yaml data.task=arithmetic seed=0 objective.jepa=none out_dir=runs/r0/arith-none-s0
+EOF
+uv run python -m fold.queue runs/r0.txt --dry-run   # show the commands
+uv run python -m fold.queue runs/r0.txt             # run them; add --watch to wait for new lines
+```
+
+Lines can be added while the queue runs. Progress is kept in `runs/r0.txt.state.jsonl`: stop the
+queue with Ctrl-C and start it again, and finished jobs are skipped while a stopped job resumes from
+its checkpoint. If the memory limit kills a job, it resumes at half the batch size with twice the
+gradient accumulation, at most twice. Only one queue runs on the machine at a time.
 
 ## Layout
 
@@ -55,6 +78,7 @@ baselines wait for Stage 2 compute.
 | `fold/train_reasoning.py` | Trainer and evaluation for the reasoning track |
 | `fold/data/` | Tokenizer and shards; `reasoning/` holds the synthetic reasoning tasks |
 | `fold/train.py` | Trainer with checkpoints, resume and run records |
+| `fold/queue.py` | Run queue with the laptop's resource limits |
 | `configs/` | One file per experiment |
 | `results/` | Run records and cycle notes (`results/cycles/TEMPLATE.md`) |
 | `tests/` | Causality, size, loss and resume tests |

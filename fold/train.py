@@ -25,6 +25,7 @@ import numpy as np
 import torch
 import yaml
 
+from .config import apply_overrides
 from .data.text import file_digest
 from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
 from .models.build import Objective, build_model, count_params
@@ -89,17 +90,6 @@ def evaluate(model: torch.nn.Module, batches: list[torch.Tensor], device: str) -
         count += b.numel()
     model.train()
     return total / count
-
-
-def apply_overrides(cfg: dict[str, Any], sets: list[str]) -> dict[str, Any]:
-    for s in sets:
-        key, val = s.split("=", 1)
-        node = cfg
-        *path, last = key.split(".")
-        for p in path:
-            node = node.setdefault(p, {})
-        node[last] = yaml.safe_load(val)
-    return cfg
 
 
 def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:

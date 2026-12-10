@@ -32,7 +32,8 @@ from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
 from .models.build import count_params
 from .models.reasoning import ReasoningConfig, ReasoningModel, ReasoningObjective
 from .models.token import TokenConfig, TokenLM
-from .train import apply_overrides, git_commit, lr_at, make_optimizer
+from .config import apply_overrides
+from .train import git_commit, lr_at, make_optimizer
 
 TASKS = {"arithmetic": arithmetic, "deduction": deduction}
 TEST_SPLITS = ("test_id", "test_ood1", "test_ood2")
@@ -220,7 +221,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     n_dev = gpu_count(device)
     record = {"config": cfg, "git_commit": git_commit(), "seed": seed, "params_model": count_params(model),
               "device": device, "wall_hours": wall / 3600, "gpu_hours": wall / 3600 * n_dev,
-              "problems_seen": step * ocfg["batch_size"], "final": last}
+              "problems_seen": step * ocfg["batch_size"] * accum, "final": last}
     (out / "run.json").write_text(json.dumps(record, indent=2, default=str))
     return record
 
