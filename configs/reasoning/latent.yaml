@@ -1,13 +1,17 @@
-# Base configuration for latent reasoning runs (about 19.7M parameters, GPU).
-# Variants and controls differ only by overrides; see configs/reasoning/README.md.
+# Base configuration for Stage 1 latent reasoning runs: R-5M (3.6M parameters) on the laptop CPU.
+# Variants, controls and the other sizes differ only by overrides; see configs/reasoning/README.md.
+# Run length (plan 6.1): 400,000 problems = 25,000 steps at batch 16, 4 passes over 100,000.
 out_dir: runs/reasoning/latent
 seed: 0
+device: cpu
+threads: 4
 data: {dir: data/reasoning-100k, task: arithmetic, order: fixed}
-model: {kind: latent, d: 384, layers: 8, head_dim: 64, d_step: 256, enc_layers: 2, dec_layers: 2,
+model: {kind: latent, d: 192, layers: 6, head_dim: 32, d_step: 128, enc_layers: 1, dec_layers: 1,
         slots: 2, noise_dim: 0, max_len: 2048, jitter: 32}
 objective: {jepa: mse, jepa_weight: 1.0, samples: 8, dec_weight: 1.0, regulariser: sigreg, sigreg_weight: 1.0,
             sigreg_slices: 256, rollout: 2}
-optim: {lr: 5.0e-4, warmup: 500, steps: 20000, batch_size: 128, weight_decay: 0.1, grad_clip: 1.0}
-eval: {every: 2000, n: 500, max_steps: 24, batch_size: 128, n_thoughts: 128}
+# lr is a placeholder until the R-2M sweep (plan task R.2).
+optim: {lr: 5.0e-4, warmup: 500, steps: 25000, batch_size: 16, weight_decay: 0.1, grad_clip: 1.0}
+eval: {every: 2500, n: 100, final_n: 2000, max_steps: 24, batch_size: 32, n_thoughts: 128}
 log_every: 100
-ckpt_every: 2000
+ckpt_every: 500

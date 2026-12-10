@@ -2,7 +2,7 @@
 
 *Intelligence beyond tokens.*
 
-**Version:** 2.2 | **Date:** 2026-12-09 | **Status:** Research definition. Training code and smoke tests exist; no full-size experiment has run.
+**Version:** 2.3 | **Date:** 2026-12-10 | **Status:** Research definition. Training code and smoke tests exist; no full-size experiment has run.
 **Companion document:** [Implementation plan](IMPLEMENTATION-PLAN.md)
 
 ## 1. Summary
@@ -336,20 +336,21 @@ After Stage 2:
 | Duration | 16 weeks, provisionally 4 January to 23 April 2027 |
 | Hardware | One laptop: Intel Core Ultra 9 185H, 16 cores, 30 GB RAM shared with other work, integrated Intel Arc GPU |
 | Limits per job | 1.5 GB of RAM, 4 CPU threads, one job at a time |
-| Training compute | About 470 machine hours under those limits, including 25% contingency: about 4 hours a day on average, mostly overnight |
+| Training compute | About 585 machine hours under those limits, including 25% contingency: about 5 hours a day on average, mostly overnight |
 | Money | None |
 
-Measured training speed on this laptop, at 4 threads, under the 1.5 GB limit:
+Measured training speed on this laptop, at 4 threads, under the 1.5 GB limit, with real data and evaluation included (implementation plan, section 2):
 
 | Model | Parameters | Batch | Peak memory | Time per 100k reasoning problems or 100M tokens |
 |---|---:|---:|---:|---:|
-| Reasoning R-2M | 1.3M | 16 | 650 MB | 0.5 h |
-| Reasoning R-5M | 3.6M | 16 | 980 MB | 0.9 h |
-| Reasoning R-10M | 8.2M | 8 | 980 MB | 1.5 h |
-| Token T-6 | 5.7M | 16 | 1,250 MB | 5.6 h |
-| Compressed Fold-8M | 7.7M | 16 | 1,350 MB | 7.3 h |
+| Reasoning R-2M | 1.3M | 16 | 1,000 MB | 0.5 h |
+| Reasoning R-5M | 3.6M | 16 | 1,380 MB | 1.8 h |
+| Reasoning R-10M | 8.2M | 8 × 2 | 1,390 MB | 1.9 h |
+| Token T-6 | 5.7M | 16 | 1,480 MB | 6.4 h |
+| Compressed Fold-8M, no JEPA | 7.7M | 8 × 2 | 1,170 MB | 4.2 h |
+| Compressed Fold-8M, V2 | 7.7M | 8 × 2 | 1,360 MB | 6.1 h |
 
-Other programs kept the system load near 6 during these measurements, so text speeds vary by up to 25%. The integrated GPU is tested in week 1. It shares system RAM, so it is used only if it is clearly faster within the same memory limit.
+Other programs kept the system load between 7 and 12 during these measurements, so speeds vary by up to 25%. The integrated GPU is tested in week 1. It shares system RAM, so it is used only if it is clearly faster within the same memory limit.
 
 ### 16.2 Getting more compute
 
@@ -424,6 +425,12 @@ arXiv titles and identifiers were checked on 2026-12-09. The OpenReview entry wa
 - Competing methods: [Speculative decoding](https://arxiv.org/abs/2211.17192), [EAGLE-3](https://arxiv.org/abs/2503.01840)
 
 ## 21. Changes
+
+### v2.2 to v2.3
+
+| Change | Reason |
+|---|---|
+| Training speeds remeasured with real data and evaluation; budget raised from about 470 to about 585 machine hours | Reasoning runs take about twice as long as first estimated (R-5M: 7.0 h per run) |
 
 ### v2.1 to v2.2
 

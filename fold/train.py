@@ -27,7 +27,14 @@ import yaml
 
 from .config import apply_overrides
 from .data.text import file_digest
-from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
+from .device import (
+    autocast,
+    gpu_count,
+    peak_rss_mb,
+    pick_device,
+    rng_state,
+    set_rng_state,
+)
 from .models.build import Objective, build_model, count_params
 
 
@@ -133,6 +140,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     tokens_per_step = ocfg["batch_size"] * dcfg["seq_len"] * accum
     last: dict[str, Any] = {}
     clipped = seen = 0  # steps whose gradient hit the clipping limit, since the last log line
+    eval_s = 0.0  # time spent evaluating in this process
     t0 = time.time()
 
     def save() -> None:
@@ -171,8 +179,12 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
                     "tokens": step * tokens_per_step, "wall_s": round(wall, 1)}
             clipped = seen = 0
             if step % eval_every == 0 or step == ocfg["steps"]:
+                te = time.time()
                 last["val_loss"] = evaluate(model, val_batches, device)
                 last.update(objective.monitor(model, val_batches[0].to(device)))
+                last["eval_s"] = round(time.time() - te, 1)
+                eval_s += last["eval_s"]
+            last["peak_rss_mb"] = peak_rss_mb()
             metrics_f.write(json.dumps(last) + "\n")
             metrics_f.flush()
             print(json.dumps(last), flush=True)
@@ -193,6 +205,8 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         "wall_hours": wall / 3600,
         "gpu_hours": wall / 3600 * n_dev,
         "tokens": step * tokens_per_step,
+        "eval_hours_this_process": eval_s / 3600,
+        "peak_rss_mb": peak_rss_mb(),
         "final": last,
     }
     (out / "run.json").write_text(json.dumps(record, indent=2, default=str))

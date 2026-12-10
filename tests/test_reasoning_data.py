@@ -8,7 +8,14 @@ import pytest
 
 from fold.data.reasoning import arithmetic, deduction
 from fold.data.reasoning.cli import generate_all
-from fold.data.reasoning.common import SPLITS, Problem, assert_no_overlap, read_jsonl, write_jsonl
+from fold.data.reasoning.common import (
+    SPLITS,
+    LazyProblems,
+    Problem,
+    assert_no_overlap,
+    read_jsonl,
+    write_jsonl,
+)
 
 N = 400
 
@@ -40,6 +47,8 @@ def test_jsonl_round_trip(tmp_path, arith, deduc) -> None:
     probs = arith["free", "train"][:20] + deduc["train"][:20]
     write_jsonl(tmp_path / "x.jsonl", probs)
     assert read_jsonl(tmp_path / "x.jsonl") == probs
+    lazy = LazyProblems(tmp_path / "x.jsonl")
+    assert len(lazy) == len(probs) and [lazy[i] for i in range(len(lazy))] == probs
 
 
 def test_arithmetic_reference_steps_pass(arith) -> None:

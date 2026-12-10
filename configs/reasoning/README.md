@@ -9,6 +9,20 @@ variant and its control differ in exactly one setting.
 uv run python -m fold.data.reasoning.cli --out data/reasoning-100k --seed 0 --n-train 100000 --n-test 2000
 ```
 
+## Sizes
+
+`latent.yaml` and `written.yaml` are R-5M, the main Stage 1 model (plan section 6.1). Other sizes are
+overrides; each written control is the closest written model in size.
+
+| Name | Latent model | Written control |
+|---|---|---|
+| R-2M (1.3M) | `model.d=128 model.layers=4 model.d_step=96` | `model.d=160 model.layers=4` (1.2M) |
+| R-5M (3.6M) | none | none (3.7M) |
+| R-10M (8.2M) | `model.d=256 model.layers=8 model.d_step=192 optim.batch_size=8 optim.accum=2` | `model.d=288 model.layers=8 optim.batch_size=8 optim.accum=2` (8.0M) |
+| Stage 2 (19.7M, GPU) | `device=cuda model.d=384 model.layers=8 model.head_dim=64 model.d_step=256 model.enc_layers=2 model.dec_layers=2 optim.batch_size=128 optim.steps=20000 eval.every=2000` | `device=cuda model.d=448 model.layers=8 model.head_dim=64 optim.batch_size=128 optim.steps=20000 eval.every=2000` |
+
+Run long jobs through the queue (see the main README), which applies the laptop's limits.
+
 ## Gate R0: reproduce StepJEPA (weeks 3–5)
 
 For each task (`arithmetic` with order `fixed`, and `deduction`) and each seed 0, 1, 2:

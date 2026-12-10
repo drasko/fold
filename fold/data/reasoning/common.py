@@ -69,6 +69,32 @@ def read_jsonl(path: str | Path) -> list[Problem]:
         return [Problem.from_dict(json.loads(line)) for line in f if line.strip()]
 
 
+class LazyProblems:
+    """A JSONL split kept as raw bytes, parsed one problem at a time on access.
+
+    A parsed problem with its checker metadata takes several KB as Python objects, so a 100,000-problem
+    training set takes about 600 MB parsed but about 70 MB as bytes. Training samples a batch at a
+    time, so parsing on access costs little and keeps the job within its memory limit.
+    """
+
+    def __init__(self, path: str | Path):
+        import numpy as np
+
+        self.data = Path(path).read_bytes()
+        ends = np.flatnonzero(np.frombuffer(self.data, dtype=np.uint8) == 10)
+        if self.data and not self.data.endswith(b"\n"):
+            ends = np.append(ends, len(self.data))
+        starts = np.concatenate([[0], ends[:-1] + 1])[: len(ends)]
+        keep = ends > starts  # skip blank lines
+        self.starts, self.ends = starts[keep], ends[keep]
+
+    def __len__(self) -> int:
+        return len(self.starts)
+
+    def __getitem__(self, i: int) -> Problem:
+        return Problem.from_dict(json.loads(self.data[self.starts[i] : self.ends[i]]))
+
+
 def problem_rng(seed: int, task: str, split: str, index: int) -> random.Random:
     """Independent RNG for one problem; see the module docstring."""
     return random.Random(f"fold-reasoning/{seed}/{task}/{split}/{index}")

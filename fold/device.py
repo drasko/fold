@@ -55,3 +55,10 @@ def set_rng_state(device: str, state: torch.Tensor | None) -> None:
 def gpu_count(device: str) -> int:
     mod = _module(device)
     return mod.device_count() if mod is not None else 0
+
+
+def peak_rss_mb() -> float:
+    """Peak resident memory of this process so far, in MB (Linux reports it in KB)."""
+    import resource
+
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)

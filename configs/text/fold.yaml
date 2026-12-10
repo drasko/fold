@@ -1,0 +1,14 @@
+# Compressed model for Stage 1: Fold-8M (7.7M parameters at k = 4), token loss only. This is the
+# no-JEPA control; variants add an `objective` (see configs/text/README.md).
+# Batch 8 with accumulation 2 keeps the effective batch at 16 and fits in 1.5 GB with a JEPA predictor.
+out_dir: runs/text/fold8m
+seed: 0
+device: cpu
+threads: 4
+model: {kind: compressed, vocab: 4096, k: 4, d_tok: 192, enc_layers: 1, dec_layers: 2,
+        d_core: 320, core_layers: 4, head_dim: 64, window: 64, lookup: true, lookup_dim: 32, max_len: 256}
+data: {train: data/tinystories/train.bin, val: data/tinystories/val.bin, seq_len: 256, eval_batches: 16, eval_batch: 16}
+optim: {lr: 3.0e-3, warmup: 500, steps: 24414, batch_size: 8, accum: 2, weight_decay: 0.1, grad_clip: 1.0}
+log_every: 100
+eval_every: 2000
+ckpt_every: 500

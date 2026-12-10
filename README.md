@@ -29,7 +29,7 @@ uv run python -m fold.train configs/smoke/compressed_v2.yaml
 uv run python -m fold.generate runs/smoke/compressed_v2 --prompt "Once upon a time"
 ```
 
-## Status (9 December 2026)
+## Status (10 December 2026)
 
 Built and tested (`uv run pytest -q`):
 
@@ -40,9 +40,10 @@ Built and tested (`uv run pytest -q`):
 - StepJEPA-style latent reasoning model, the written-reasoning control, and their trainer with
   accuracy by depth and decoded-thought checking
 - Cost model reproducing the PRD's efficiency tables
-
 - Run queue (`fold/queue.py`): one capped job at a time, waits for free memory, halves the batch
   on an out-of-memory kill, and resumes after being stopped
+- Stage 1 configs at the plan's sizes (`configs/reasoning/`, `configs/text/`), with training speeds
+  measured on the laptop (plan section 2)
 
 Not built yet: the full TinyStories shard, the G0 speed test, cached generation,
 and variant V3. The ggml harness, FineWeb-Edu shards, and the CALM-style and mixture-of-experts
@@ -52,6 +53,8 @@ baselines wait for Stage 2 compute.
 
 Long runs go through the queue, which enforces the laptop's limits (1.5 GB of RAM, 4 threads,
 nice 10, one job at a time) and waits until 4 GB of memory is available before starting each job.
+While a job runs, the laptop does not suspend on idle; closing the lid still suspends it, which
+pauses the job. Run long queues on mains power.
 List one job per line, `NAME MODULE CONFIG [key=value ...]`:
 
 ```bash

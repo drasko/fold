@@ -1,6 +1,6 @@
 # Fold: Implementation Plan
 
-**Version:** 2.0 | **Date:** 2026-12-09 | **Covers:** Stage 1, 16 weeks on one laptop, provisionally 4 January to 23 April 2027
+**Version:** 2.1 | **Date:** 2026-12-10 | **Covers:** Stage 1, 16 weeks on one laptop, provisionally 4 January to 23 April 2027
 
 This plan describes how to carry out Stage 1 of the program defined in the [PRD](PRD.md). The PRD holds the goals, hypotheses (H1–H3), JEPA variants (V1–V7) and gate thresholds. If the two documents disagree, the PRD wins.
 
@@ -19,7 +19,7 @@ This plan describes how to carry out Stage 1 of the program defined in the [PRD]
 |---|---|
 | Laptop | Intel Core Ultra 9 185H: 6 performance, 8 efficient and 2 low-power cores, 24 MB L3 cache, AVX2 and AVX-VNNI |
 | Memory | 30 GB, shared with other programs. Usually 5–9 GB is free. |
-| GPU | Integrated Intel Arc. It shares system RAM. Tested in week 1 (section 8). |
+| GPU | Integrated Intel Arc. It shares system RAM. Tested in week 1 (task 0.3, section 9). |
 | Limits per job | 1.5 GB of RAM, 4 threads, `nice` 10 |
 | Concurrency | One training or benchmark job at a time |
 | Before starting a job | At least 4 GB must be available |
@@ -35,18 +35,30 @@ A job that exceeds the limit is killed rather than slowing everything else down.
 
 ### Measured training speed
 
-At 4 threads, under the 1.5 GB limit. Text models use a 4,096-token vocabulary and sequences of 256 tokens.
+Measured on 10 December 2026 through the run queue (task 0.2): 4 threads, the 1.5 GB limit, real data, and evaluation included. Text models use a 4,096-token vocabulary and sequences of 256 tokens. Other programs kept the system load between 7 and 12, so these are speeds on a busy laptop; the best interval in each run was 5–25% faster than the median. Raw runs are in `runs/speed` and `runs/speed2`, and the table comes from `scripts/speed_table.py`.
 
-| Model | Parameters | Batch | Speed | Peak memory | Time per 100k problems or 100M tokens |
-|---|---:|---:|---:|---:|---:|
-| R-2M | 1.3M | 16 | 0.29 s per step | 650 MB | 0.5 h |
-| R-5M | 3.6M | 16 | 0.53 s per step | 980 MB | 0.9 h |
-| R-10M | 8.2M | 8 | 0.44 s per step | 980 MB | 1.5 h |
-| T-6 | 5.7M | 16 | 4,900 tokens/s | 1,250 MB | 5.6 h |
-| Fold-8M | 7.7M | 16 | 3,800 tokens/s | 1,350 MB | 7.3 h |
-| Fold-8M | 7.7M | 8 | 3,300 tokens/s | 890 MB | 8.4 h |
+| Model | Parameters | Batch | Speed | Peak memory | Full run, with evaluation | Evaluation share |
+|---|---:|---:|---:|---:|---:|---:|
+| R-2M | 1.3M | 16 | 0.30 s per step | 1,000 MB | 2.1 h | 3% |
+| R-5M | 3.6M | 16 | 0.92 s per step | 1,380 MB | 7.0 h | 9% |
+| R-5M, V2 | 3.6M | 16 | 0.76 s per step | 1,410 MB | 5.6 h | 5% |
+| R-10M | 8.2M | 8 × 2 | 1.03 s per step | 1,390 MB | 7.7 h | 8% |
+| Written control for R-5M | 3.7M | 16 | 0.63 s per step | 1,260 MB | 8.0 h | 46% |
+| T-2.5 | 2.5M | 16 | 9,500 tokens/s | 1,110 MB | 3.0 h | 2% |
+| T-6 | 5.7M | 16 | 4,500 tokens/s | 1,480 MB | 6.4 h | 3% |
+| T-10 | 10.0M | 8 × 2 | 2,200 tokens/s | 1,240 MB | 12.9 h | 3% |
+| Fold-8M, no JEPA | 7.7M | 8 × 2 | 6,800 tokens/s | 1,170 MB | 4.2 h | 3% |
+| Fold-8M, V2 | 7.7M | 8 × 2 | 4,700 tokens/s | 1,360 MB | 6.1 h | 2% |
 
-Measured on 9 December 2026 while other programs kept the system load near 6, so text speeds vary by up to 25% between measurements. R-10M at batch 16 peaked at the 1.5 GB limit, so it uses batch 8 with gradient accumulation. Fold-8M with a JEPA predictor will need batch 8 for the same reason. The budget below assumes 8 hours per JEPA text run.
+A reasoning run is 400,000 problems; a text run is 100M tokens. Reasoning runs evaluate 100 problems per test split every 2,500 steps and all 2,000 at the end; text runs evaluate every 2,000 steps.
+
+What the measurements changed:
+
+- **Reasoning data is read lazily.** Parsed into Python objects, the 100,000-problem training set took about 600 MB and forced R-5M down to batch 4. It is now kept as raw bytes (about 110 MB) and parsed per batch.
+- **Reasoning evaluation uses batches of 32.** At 64, evaluation raised R-5M's peak from 1,380 MB to 1,530 MB, above the limit. R-10M at 32 showed no rise.
+- **Reasoning is about twice as slow as first estimated** (R-5M 7.0 h per run, not 3.6 h). Even the best interval was 1.6 times the earlier figure, so not all of it is load. Text is close to the earlier figures, and Fold-8M without JEPA is faster than estimated.
+- **The written control spends almost half its time evaluating**, because it generates each step as text without a cache. Cached generation would cut its runs to about 4.5 h.
+- **T-10 needs batch 8 with accumulation 2**, and T-6 at batch 16 is close to the limit; the queue halves the batch automatically if a run is killed.
 
 ## 3. Schedule
 
@@ -54,12 +66,12 @@ One person, with Claude Code doing much of the implementation. Because only one 
 
 | Weeks | Main work | Machine hours | Gate |
 |---|---|---:|---|
-| 1–2 | Test the integrated GPU, prepare full TinyStories, speed test, start token baselines | 17 | G0 |
-| 3–4 | Finish token baselines, tune and start the StepJEPA reproduction | 51 | G1 |
-| 5–6 | Finish the reproduction and the written-reasoning control. Compression sweep. Prepare compute applications. | 67 | R0 |
-| 7–9 | **Cycle 1:** V2 on reasoning, and V1 and V2 on free-order problems. Submit compute applications. | 47 | G2, C1 |
-| 10–12 | **Cycle 2:** V1 and V2 on text, V3 on reasoning | 140 | – |
-| 13–15 | **Cycle 3:** V3 on text, V4 on reasoning | 56 | – |
+| 1–2 | Test the integrated GPU, prepare full TinyStories, speed test, start token baselines | 18 | G0 |
+| 3–4 | Finish token baselines, tune and start the StepJEPA reproduction | 77 | G1 |
+| 5–6 | Finish the reproduction and the written-reasoning control. Compression sweep. Prepare compute applications. | 79 | R0 |
+| 7–9 | **Cycle 1:** V2 on reasoning, and V1 and V2 on free-order problems. Submit compute applications. | 87 | G2, C1 |
+| 10–12 | **Cycle 2:** V1 and V2 on text, V3 on reasoning | 135 | – |
+| 13–15 | **Cycle 3:** V3 on text, V4 on reasoning | 71 | – |
 | 16 | Program review, choose cycle 4, release results | – | – |
 
 ```mermaid
@@ -426,23 +438,21 @@ Decode a sample of predicted latents to text, and check how often the decoded st
 
 ### 11.1 Stage 1 budget
 
-Hours are machine hours under the limits in section 2, from the measured speeds.
-
-A reasoning run at R-5M (400,000 problems) takes about 3.6 hours. A text run takes about 7.3 hours for control C and 8 hours with JEPA. Tuning runs are a quarter of full length, or use R-2M.
+Hours are machine hours under the limits in section 2, from the speeds measured on 10 December. Each row of the first budget was rescaled by the measured change for its model: latent reasoning × 1.94, written reasoning × 2.3, R-10M × 1.3, T-6 × 1.14, Fold-8M without JEPA × 0.58 and with JEPA × 0.76. Tuning runs are a quarter of full length, or use R-2M.
 
 | Weeks | Work | Machine hours |
 |---|---|---:|
-| 1–2 | G0 speed test (5), token tuning (3), T-1, T-2.5 and T-4.5 (9) | 17 |
-| 3–4 | T-6 with 3 seeds and T-10 (27), reasoning tuning (2), R0 on arithmetic (22) | 51 |
-| 5–6 | R0 on deduction (15), written reasoning (7), R-10M check if needed (12), compression sweep (33) | 67 |
-| 7–9 | Cycle 1: tuning (4), 12 reasoning runs (43) | 47 |
-| 10–12 | Cycle 2: tuning (12), 13 text runs (104), V3 on reasoning (24) | 140 |
-| 13–15 | Cycle 3: 4 text runs (32), V4 on reasoning (24) | 56 |
-| **Subtotal** | | **378** |
-| Contingency, 25% | Load from other programs, evaluation, reruns | 95 |
-| **Total** | | **about 470** |
+| 1–2 | G0 speed test (5), token tuning (3), T-1, T-2.5 and T-4.5 (10) | 18 |
+| 3–4 | T-6 with 3 seeds and T-10 (32), reasoning tuning (2), R0 on arithmetic (43) | 77 |
+| 5–6 | R0 on deduction (29), written reasoning (16), R-10M check if needed (15), compression sweep (19) | 79 |
+| 7–9 | Cycle 1: tuning (4), 12 reasoning runs (83) | 87 |
+| 10–12 | Cycle 2: tuning (9), 13 text runs (79), V3 on reasoning (47) | 135 |
+| 13–15 | Cycle 3: 4 text runs (24), V4 on reasoning (47) | 71 |
+| **Subtotal** | | **467** |
+| Contingency, 25% | Load from other programs, reruns | 117 |
+| **Total** | | **about 585** |
 
-That is about 4 hours a day on average, but cycle 2 needs nearly 7. Free GPU time (section 11.2) is used first to relieve cycle 2.
+That is about 5.2 hours a day on average, up from 4.2 in the first budget, and cycle 2 needs about 6.5. Reasoning is now two thirds of the total, so the most useful savings are there: cached generation for the written control (about 7 hours), and free GPU time (section 11.2) for the reasoning cycles first.
 
 ### 11.2 Applying for compute
 

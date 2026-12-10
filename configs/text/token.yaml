@@ -1,0 +1,14 @@
+# Token baseline for Stage 1: T-6 (5.7M parameters). The other sizes of the quality curve are
+# overrides; see configs/text/README.md.
+# Run length (plan 6.2): 100M tokens = 24,414 steps of 16 x 256 tokens.
+out_dir: runs/text/t6
+seed: 0
+device: cpu
+threads: 4
+model: {kind: token, vocab: 4096, d: 256, layers: 6, head_dim: 32, max_len: 256}
+data: {train: data/tinystories/train.bin, val: data/tinystories/val.bin, seq_len: 256, eval_batches: 16}
+# lr is a placeholder until the sweep on T-2.5 (plan task 0.6).
+optim: {lr: 3.0e-3, warmup: 500, steps: 24414, batch_size: 16, weight_decay: 0.1, grad_clip: 1.0}
+log_every: 100
+eval_every: 2000
+ckpt_every: 500

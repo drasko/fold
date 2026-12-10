@@ -25,14 +25,31 @@ from typing import Any
 import torch
 import yaml
 
+from .config import apply_overrides
 from .data.reasoning import arithmetic, deduction
-from .data.reasoning.common import Problem, read_jsonl
-from .data.reasoning.encode import ANS, EOS, PAD, SEP, VOCAB, collate, decode, encode, written_text
-from .device import autocast, gpu_count, pick_device, rng_state, set_rng_state
+from .data.reasoning.common import LazyProblems, Problem, read_jsonl
+from .data.reasoning.encode import (
+    ANS,
+    EOS,
+    PAD,
+    SEP,
+    VOCAB,
+    collate,
+    decode,
+    encode,
+    written_text,
+)
+from .device import (
+    autocast,
+    gpu_count,
+    peak_rss_mb,
+    pick_device,
+    rng_state,
+    set_rng_state,
+)
 from .models.build import count_params
 from .models.reasoning import ReasoningConfig, ReasoningModel, ReasoningObjective
 from .models.token import TokenConfig, TokenLM
-from .config import apply_overrides
 from .train import git_commit, lr_at, make_optimizer
 
 TASKS = {"arithmetic": arithmetic, "deduction": deduction}
@@ -158,9 +175,12 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
         raise ValueError("the energy loss (V2) needs model.noise_dim > 0, and the other objectives need 0")
     ocfg, ecfg, task = cfg["optim"], cfg.get("eval", {}), cfg["data"]["task"]
     opt = make_optimizer(list(model.parameters()), ocfg)
-    train_set = load_split(cfg, "train")
-    n_eval = ecfg.get("n", 500)
-    tests = {s: load_split(cfg, s)[:n_eval] for s in TEST_SPLITS}
+    d = cfg["data"]
+    train_set = LazyProblems(Path(d["dir"]) / f"{d['task']}_{d['order']}_train.jsonl")
+    # Intermediate evaluations use `n` problems per test split, for the learning curve; the last one uses
+    # `final_n`, for the reported accuracy and its interval (plan 10.4).
+    n_eval, n_final = ecfg.get("n", 500), ecfg.get("final_n", ecfg.get("n", 500))
+    tests = {s: load_split(cfg, s)[: max(n_eval, n_final)] for s in TEST_SPLITS}
     gen = torch.Generator().manual_seed(seed)
     step, elapsed = 0, 0.0
     ckpt = out / "ckpt.pt"
@@ -181,6 +201,7 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     t0 = time.time()
     last: dict[str, Any] = {}
     clipped = seen = 0  # steps whose gradient hit the clipping limit, since the last log line
+    eval_s = 0.0  # time spent evaluating in this process
 
     def save() -> None:
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "data_rng": gen.get_state(),
@@ -209,8 +230,14 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
                     "clipped_frac": clipped / seen, **logs, "wall_s": round(elapsed + time.time() - t0, 1)}
             clipped = seen = 0
             if step % ecfg.get("every", 1000) == 0 or step == ocfg["steps"]:
+                te = time.time()
+                n = n_final if step == ocfg["steps"] else n_eval
                 for s, probs in tests.items():
-                    last[s] = evaluate(model, kind, probs, ecfg, task, device)
+                    last[s] = evaluate(model, kind, probs[:n], ecfg, task, device)
+                    last[s]["n"] = len(probs[:n])
+                last["eval_s"] = round(time.time() - te, 1)
+                eval_s += last["eval_s"]
+            last["peak_rss_mb"] = peak_rss_mb()
             metrics.write(json.dumps(last) + "\n")
             metrics.flush()
             print(json.dumps(last), flush=True)
@@ -221,7 +248,8 @@ def train(cfg: dict[str, Any], resume: bool = False) -> dict[str, Any]:
     n_dev = gpu_count(device)
     record = {"config": cfg, "git_commit": git_commit(), "seed": seed, "params_model": count_params(model),
               "device": device, "wall_hours": wall / 3600, "gpu_hours": wall / 3600 * n_dev,
-              "problems_seen": step * ocfg["batch_size"] * accum, "final": last}
+              "problems_seen": step * ocfg["batch_size"] * accum, "eval_hours_this_process": eval_s / 3600,
+              "peak_rss_mb": peak_rss_mb(), "final": last}
     (out / "run.json").write_text(json.dumps(record, indent=2, default=str))
     return record
 

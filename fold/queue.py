@@ -13,7 +13,8 @@ finished jobs are skipped and an interrupted job resumes from its checkpoint.
 
 For each job the queue
 1. waits until at least `--min-free` GB of memory is available (plan section 2);
-2. runs it under systemd with the plan's limits: 1.5 GB of RAM, no swap, 4 threads, nice 10;
+2. runs it under systemd with the plan's limits: 1.5 GB of RAM, no swap, 4 threads, nice 10, and
+   blocks idle suspend while it runs;
 3. if the memory limit kills it, resumes from the last checkpoint at half the batch size and twice
    the gradient accumulation, so the effective batch is unchanged (at most `--max-halvings` times);
 4. records the outcome: done, failed, or oom when the batch can no longer be halved.
@@ -141,7 +142,10 @@ class State:
 
 def command(job: Job, extra: list[str], resume: bool) -> list[str]:
     cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"MemoryMax={MEMORY_MAX}", "-p", "MemorySwapMax=0",
-           "-p", f"CPUQuota={THREADS * 100}%", "nice", "-n", "10", "uv", "run", "python", "-m", job.module, job.config]
+           "-p", f"CPUQuota={THREADS * 100}%",
+           # Keep the laptop from suspending on idle while a job runs; closing the lid still suspends.
+           "systemd-inhibit", "--what=sleep:idle", "--who=fold queue", f"--why=training {job.name}", "--mode=block",
+           "nice", "-n", "10", "uv", "run", "python", "-m", job.module, job.config]
     if resume:
         cmd.append("--resume")
     return cmd + ["--set", *job.overrides, *extra, f"threads={THREADS}"]
